@@ -1,0 +1,544 @@
+/* The OMNISCIENT NEXT stylesheet, scoped for embedding in a host page:
+   - it carries no :root or html[data-theme] TOKEN BLOCKS — the scoped
+     token block is GENERATED at bake from design_tokens.NEXT_EMBED (one
+     source; a fragment must never restyle the host document).
+   - it carries no sh-menu or theme-switch rules — the host page's top
+     menu and two-sided switch govern.
+   - it carries no body / * globals — the host page owns base; the embed
+     root (.cp-next-shell, shell-side) supplies the column frame.
+   - #pane-library is scoped under .cp-next-shell like every other rule.
+   One view, one prefix, no page-global selector ever. */
+
+/* ---- shell: the command row — search sits under the menu ---- */
+.sh-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0d1119;
+  border-bottom:1px solid var(--line);flex-wrap:wrap;position:relative}
+.sh-search{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;
+  background:var(--inset);border:1px solid var(--line2);border-radius:5px;padding:7px 11px}
+.sh-search input{flex:1;background:none;border:0;outline:0;color:var(--ink);
+  font-family:var(--mono);font-size:12.5px}
+.sh-search input::placeholder{color:var(--dim);font-family:var(--sans)}
+.sh-btn{font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:5px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--muted);user-select:none}
+.sh-btn.primary{background:var(--accent);border-color:var(--accent);color:#0b0e14}
+.sh-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* the command row is a CONSTANT-dark band inside the embed, so its ink is
+   constant too: ink that followed the theme would draw navy on navy */
+.sh-stats{display:flex;gap:16px;font-size:11px;color:#8b939d}
+.sh-stats b{color:#e9edf4;font-size:14px;display:block;text-align:right}
+.sh-view{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* ---- WholeMap view (.wm-) ---- */
+.wm-stage{position:relative;flex:1;min-height:0}
+.wm-stage canvas{display:block;width:100%;height:100%;cursor:grab}
+.wm-stage canvas.wm-dragging{cursor:grabbing}
+.wm-zoomctl{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px}
+.wm-zoomctl .sh-btn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;padding:0}
+.wm-level{position:absolute;top:12px;left:12px;font-size:10.5px;letter-spacing:.12em;
+  color:#8b96a8;background:rgba(13,17,25,.8);border:1px solid #232c3d;
+  border-radius:4px;padding:6px 10px}
+.wm-level b{color:#e8b04b;letter-spacing:.12em}
+.wm-hint{position:absolute;bottom:12px;left:12px;font-size:11px;color:#8b96a8;
+  background:rgba(13,17,25,.8);border:1px solid #232c3d;border-radius:4px;
+  padding:7px 11px;max-width:460px;line-height:1.5}
+.wm-hint b{color:#c8cdd3}
+.wm-card{position:absolute;display:none;background:rgba(13,17,25,.92);
+  border:1px solid #e8b04b;border-radius:6px;padding:10px 13px;pointer-events:none;
+  max-width:280px}
+.wm-card .wm-card-n{font-family:var(--mono);font-size:12.5px;font-weight:700;color:#e9edf4}
+.wm-card .wm-card-m{font-size:11px;color:#a4afbf;margin-top:3px}
+.wm-chips{display:flex;gap:6px;padding:9px 14px;background:#0d1119;
+  border-top:1px solid #232c3d;flex-wrap:wrap;align-items:center}
+.wm-chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#a4afbf;
+  border:1px solid #313c52;border-radius:11px;padding:4px 10px;cursor:pointer;user-select:none}
+.wm-chip .wm-sw{width:8px;height:8px;border-radius:2px}
+.wm-chip.wm-on{border-color:#e9edf4;color:#e9edf4;background:#232c3d}
+.wm-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wm-chips .wm-lbl{font-size:9.5px;letter-spacing:.12em;color:#6b788e;margin-right:4px}
+.wm-chips .wm-right{margin-left:auto;font-size:10.5px;color:#6b788e}
+.wm-card{pointer-events:none}
+.wm-card .wm-card-go{pointer-events:auto;cursor:pointer;margin-top:8px;display:inline-block;
+  font-size:11.5px;font-weight:700;color:#e8b04b;font-family:var(--sans)}
+.wm-card .wm-card-go + .wm-card-go{margin-left:14px}
+.wm-card .wm-card-go:hover{text-decoration:underline}
+.wm-card .wm-card-go:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---- shell: main split + panes ---- */
+.sh-main{display:flex;flex:1;min-height:0}
+.sh-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.sh-pane[hidden]{display:none}
+
+/* ---- SideRail (.sr-) — 224px fixed width, absorbs run state ---- */
+.sr-rail{width:224px;height:100%;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:12px 10px}
+.sr-items{display:flex;flex-direction:column;gap:6px;flex:1}
+.sr-item{padding:9px 12px;border-radius:6px;cursor:pointer;user-select:none;
+  border:1px solid transparent;display:flex;align-items:baseline;justify-content:space-between}
+.sr-item:hover{background:var(--panel2)}
+.sr-item.sr-on{background:var(--panel2);border-color:var(--accent)}
+.sr-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr-label{font-size:13px;font-weight:700;color:var(--muted)}
+.sr-item.sr-on .sr-label{color:var(--ink)}
+.sr-note{font-size:10px;color:var(--dim);font-family:var(--mono)}
+.sr-foot{border-top:1px solid var(--line);padding-top:10px;font-size:10.5px;color:var(--dim)}
+.sr-wrap{display:flex;flex-direction:column}
+.sr-caret{width:16px;color:var(--dim);cursor:pointer;font-size:11px;flex:none}
+.sr-caret:hover{color:var(--ink)}
+.sr-caret:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sr-caret.sr-blank{cursor:default}
+/* the [hidden] guard — an author display rule silently defeats the
+   attribute, so it is re-asserted here */
+.sr-kids[hidden]{display:none}
+.sr-item{display:flex;align-items:baseline;gap:2px}
+.sr-label{flex:1;cursor:pointer}
+.sr-kids{display:flex;flex-direction:column;gap:2px;margin:2px 0 6px 20px}
+.sr-kid{display:flex;align-items:center;gap:7px;padding:4px 8px;border-radius:5px;
+  cursor:pointer;user-select:none;font-size:11.5px;color:var(--muted)}
+.sr-kid:hover{background:var(--panel2);color:var(--ink)}
+.sr-kid:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sr-dot{width:7px;height:7px;border-radius:2px;flex:none}
+.sr-klabel{flex:1;font-family:var(--mono);font-size:10.5px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- SingleGraph (.sg-) ---- */
+.sg-head{display:flex;align-items:center;gap:12px;padding:12px 16px;
+  border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sg-title{font-size:15px;font-weight:700}
+.sg-seed{font-weight:400;color:var(--muted)}
+.sg-file{font-family:var(--mono);font-size:12.5px;color:var(--gold)}
+.sg-dim{font-size:11px;color:var(--dim)}
+.sg-modes{margin-left:auto;display:flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden}
+.sg-mode{font-size:12px;padding:6px 14px;color:var(--muted);cursor:pointer;user-select:none}
+.sg-mode.sg-on{background:var(--ink);color:var(--void);font-weight:700}
+.sg-mode:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sg-scroll{flex:1;overflow:auto;padding:10px 14px}
+.sg-empty{color:var(--dim);font-size:13px;padding:40px;text-align:center}
+.sg-entries{padding:8px}
+.sg-entries .sg-eh{font-size:10px;letter-spacing:.13em;color:var(--dim);
+  text-transform:uppercase;font-weight:700;margin:8px 0 14px}
+.sg-egrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.sg-entry{background:var(--panel);border:1px solid var(--line2);border-radius:6px;
+  padding:11px 13px;cursor:pointer;user-select:none}
+.sg-entry:hover{border-color:var(--accent)}
+.sg-e-name{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ink);
+  display:flex;align-items:center;gap:8px}
+.sg-e-dot{width:8px;height:8px;border-radius:2px;flex:none}
+.sg-e-path{font-size:10.5px;color:var(--dim);margin:3px 0 5px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.sg-e-meta{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.sg-twrap{padding:6px 4px;max-width:980px}
+.sg-t{border-collapse:collapse;width:100%;font-size:13px;background:var(--panel);
+  border:1px solid var(--line2);border-radius:6px}
+.sg-t th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+  text-align:left;padding:9px 12px;border-bottom:1px solid var(--line2)}
+.sg-t td{padding:8px 12px;border-top:1px solid var(--line);vertical-align:middle}
+.sg-t .sg-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;
+  font-weight:700}
+.sg-monolink{font-family:var(--mono);font-size:12px;color:var(--accent);cursor:pointer}
+.sg-monolink:hover{text-decoration:underline}
+.sg-dotc{display:inline-block;width:8px;height:8px;border-radius:2px;
+  margin-right:7px;vertical-align:baseline}
+.sg-tfoot{font-size:11.5px;color:var(--dim);margin-top:8px}
+
+/* ---- FilterPanel (.fp-) — in flow at the top of the view column ---- */
+.fp-btn{font-size:12.5px;font-weight:500;padding:8px 14px;border-radius:5px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--muted);user-select:none}
+.fp-btn.fp-active{border-color:var(--accent);color:var(--accent)}
+.fp-panel{display:none;background:var(--panel);border-bottom:1px solid var(--line2);
+  padding:16px 18px}
+.fp-panel.fp-open{display:flex;gap:26px;flex-wrap:wrap}
+.fp-sec{min-width:130px}
+.fp-h{font-size:9.5px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;
+  font-weight:700;margin-bottom:8px}
+.fp-check{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+  margin-bottom:6px;cursor:pointer;user-select:none}
+.fp-check input{accent-color:var(--accent)}
+.fp-seg{display:flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden;width:max-content}
+.fp-seg span{font-size:11.5px;padding:5px 11px;color:var(--muted);cursor:pointer;user-select:none;
+  border-right:1px solid var(--line)}
+.fp-seg span:last-child{border-right:0}
+.fp-seg span.fp-on{background:var(--ink);color:var(--void);font-weight:700}
+.fp-chips{display:flex;gap:6px;flex-wrap:wrap;max-width:240px}
+.fp-chip{font-size:11px;border:1px solid var(--line2);border-radius:10px;padding:3px 10px;
+  color:var(--muted);cursor:pointer;user-select:none}
+.fp-chip.fp-on{border-color:var(--ink);color:var(--ink);background:var(--panel2)}
+.fp-foot{flex-basis:100%;display:flex;align-items:center;gap:10px;
+  border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.fp-count{font-size:12px;color:var(--muted)}
+.fp-count b{color:var(--ink)}
+.fp-foot .sh-btn{margin-left:auto}
+
+/* ---- LibraryView (.lb-) — the three-level drill ---- */
+.lb-wrap{padding:20px 26px;overflow:auto;flex:1;min-height:0}
+.cp-next-shell #pane-library{overflow:auto}
+.lb-crumb{font-size:11px;color:var(--dim);margin-bottom:10px}
+.lb-link{cursor:pointer;color:var(--accent)}
+.lb-link:hover{text-decoration:underline}
+.lb-h1{font-size:24px;font-weight:700;margin-bottom:8px;display:flex;
+  align-items:center;gap:10px}
+.lb-sub{font-size:12.5px;color:var(--dim);line-height:1.6;max-width:640px;
+  margin-bottom:14px}
+.lb-fig{white-space:nowrap}
+.lb-mono{font-family:var(--mono)}
+.lb-badge{display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;border:1.5px solid;border-radius:4px;
+  font-family:var(--mono);font-size:11px;font-weight:700;flex:none}
+.lb-t .lb-badge{margin-right:10px;vertical-align:middle}
+.lb-t tbody tr[data-lb]{cursor:pointer}
+.lb-t tbody tr[data-lb]:hover{background:var(--panel2)}
+.lb-t{border-collapse:collapse;width:100%;max-width:980px;font-size:13px;
+  background:var(--panel);border:1px solid var(--line2);border-radius:6px}
+.lb-t th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);text-align:left;padding:9px 12px;border-bottom:1px solid var(--line2)}
+.lb-t td{padding:8px 12px;border-top:1px solid var(--line);vertical-align:middle}
+.lb-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb-bar{display:inline-flex;height:10px;border-radius:2px;overflow:hidden;
+  vertical-align:middle;background:var(--inset)}
+.lb-bw{background:var(--ink)}
+.lb-bu{background:repeating-linear-gradient(45deg,#e8748f,#e8748f 3px,transparent 3px,transparent 6px)}
+.lb-ok{color:var(--accent);font-size:11.5px;font-weight:700;white-space:nowrap}
+.lb-red{color:#e8748f;font-size:11.5px;font-weight:700;white-space:nowrap}
+html[data-theme="light"] .lb-red{color:#b3324f}
+.lb-okc{color:var(--accent)} .lb-redc{color:#e8748f}
+.lb-open{font-size:11.5px;font-weight:700;color:var(--accent);cursor:pointer;
+  white-space:nowrap}
+.lb-open:hover{text-decoration:underline}
+.lb-open.lb-primary{display:inline-block;background:var(--accent);color:var(--void);
+  border-radius:5px;padding:7px 14px}
+.lb-open.lb-primary:hover{text-decoration:none;opacity:.9}
+.lb-stats{display:flex;gap:22px;margin:0 0 12px;font-size:9.5px;letter-spacing:.1em;
+  color:var(--dim)}
+.lb-stats b{display:block;font-size:17px;letter-spacing:0;color:var(--ink);
+  font-variant-numeric:tabular-nums}
+.lb-narrow{display:flex;gap:6px;align-items:center;font-size:9.5px;
+  letter-spacing:.1em;color:var(--dim);margin-bottom:10px;flex-wrap:wrap;max-width:980px}
+.lb-chip{font-size:11.5px;letter-spacing:0;border:1px solid var(--line2);
+  border-radius:11px;padding:3px 10px;color:var(--muted);cursor:pointer;user-select:none}
+.lb-chip.lb-on{border-color:var(--ink);color:var(--ink);background:var(--panel)}
+.lb-dim{color:var(--dim);font-size:11.5px;letter-spacing:0}
+.lb-actions{margin:0 0 16px}
+/* the file page's one List/Inside switch -- reuses .lb-chip/.lb-on rather
+   than minting a second toggle style for what is the same affordance */
+.lb-view-switch{display:flex;gap:6px;margin:0 0 16px}
+.lb-explain{margin:2px 0 14px;font-size:12px;color:var(--dim);
+  line-height:1.6;max-width:760px}
+/* the file's own opening words, set apart as the quotation they are */
+.lb-quote{margin:2px 0 10px;padding-left:10px;border-left:2px solid var(--line2);
+  font-size:13px;color:var(--ink);line-height:1.65;max-width:760px}
+.sh-search{position:relative}
+.sd-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:40;
+  background:var(--panel);border:1px solid var(--line2);border-radius:8px;
+  max-height:320px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sd-row{padding:7px 12px;font-family:var(--mono);font-size:12px;
+  color:var(--ink);cursor:pointer}
+.sd-row:hover{background:var(--panel2)}
+.sd-sym b{color:var(--accent);font-weight:700}
+.sd-sym span{color:var(--muted)}
+.sd-all{color:var(--gold);font-family:var(--sans);font-weight:700}
+.sd-none{padding:9px 12px;font-size:12px;color:var(--dim)}
+/* under the zoom controls, never bottom-right: the shell's chat
+   button owns that corner and would swallow every click on this one */
+.wm-keybtn{position:absolute;right:12px;top:136px;padding:4px 12px;
+  border:1px solid var(--line2);border-radius:8px;font-size:11px;
+  font-weight:700;color:var(--muted);cursor:pointer;background:var(--panel)}
+.wm-keybtn:hover{color:var(--ink)}
+.wm-key{position:absolute;right:12px;top:170px;z-index:30;
+  background:var(--panel);border:1px solid var(--line2);border-radius:8px;
+  padding:10px 14px;display:flex;flex-direction:column;gap:5px;
+  font-size:11.5px;color:var(--ink)}
+.wm-key[hidden]{display:none}
+.wm-key b{font-size:9.5px;letter-spacing:.14em;color:var(--dim)}
+.wm-key span:first-of-type{color:var(--gold);font-weight:700}
+.lb-cols{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.lb-main{flex:1;min-width:340px;max-width:640px}
+.lb-side{width:250px;display:flex;flex-direction:column;gap:12px}
+.lb-panel{background:var(--panel);border:1px solid var(--line2);border-radius:6px;
+  padding:12px 14px}
+.lb-sec{font-size:15px;font-weight:700;margin:16px 0 6px;border-bottom:1px solid var(--line2);
+  padding-bottom:6px}
+/* a section heading that folds its own section: the whole heading is the
+   control, so the target is the width of the line rather than a glyph. The
+   Design index's folder heads (.cd-fold) are the same control */
+.lb-fold,.cd-fold{cursor:pointer;user-select:none;display:flex;align-items:baseline;gap:7px}
+.lb-fold:hover,.cd-fold:hover{color:var(--accent)}
+.lb-fold:focus-visible,.cd-fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* the marker keeps one width in both states so the heading does not shift
+   sideways as a reader opens and closes it */
+.lb-fold-mark,.cd-fold-mark{color:var(--dim);font-size:11px;width:11px;display:inline-block}
+.lb-subhead{font-size:9.5px;letter-spacing:.12em;color:var(--dim);
+  text-transform:uppercase;font-weight:700;margin:12px 0 6px}
+.lb-chips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.lb-sym{font-family:var(--mono);font-size:10.5px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:3px;padding:2px 7px;color:var(--ink)}
+.lb-conn{display:flex;gap:10px;align-items:baseline;padding:6px 10px;
+  background:var(--panel);border:1px solid var(--line);border-radius:5px;
+  margin-bottom:5px;font-size:12px;flex-wrap:wrap}
+.lb-conn .lb-dim{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  max-width:260px}
+.lb-kv{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);
+  padding:3px 0}
+.lb-kv b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ---- LibraryView function floor (.lb-fn / .lb-def) ---- */
+.lb-fn{padding:9px 12px;background:var(--panel);border:1px solid var(--line);
+  border-radius:5px;margin-bottom:6px}
+.lb-fn-sig{display:flex;justify-content:space-between;align-items:flex-start;
+  gap:12px}
+/* the signature takes the remaining width and wraps inside its own box;
+   the line-N label never wraps below it */
+.lb-fn-sig>.lb-mono{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.lb-fn-sig>.lb-dim{flex:none;margin-left:12px;white-space:nowrap}
+.lb-fn-doc{font-size:12px;color:var(--muted);line-height:1.55;margin-top:4px}
+/* what an object is made of, in one line under its name: monospaced like
+   the names it lists, dim so the definition itself stays the line read first */
+.lb-made-of{font-family:var(--mono);font-size:11.5px;color:var(--dim);
+  margin-top:4px;overflow-wrap:anywhere}
+/* words a model wrote about the code, set apart from words read out of it:
+   an indent and a rule down the side, so the difference is visible at a
+   glance and legible to a reader who cannot see the colour */
+.lb-explained{border-left:2px solid var(--gold);padding-left:9px;margin-left:1px}
+/* the briefing above a file's lists: the file's card, marked as generated
+   like any other line a model wrote */
+.lb-brief{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line2);
+  border-radius:7px;background:var(--panel)}
+.lb-brief .lb-fn-doc{font-size:12.5px;margin-top:8px}
+.lb-written-by{font-size:8.5px;letter-spacing:.14em;color:var(--gold);
+  border:1px solid var(--gold);border-radius:3px;padding:1px 4px;margin-right:7px;
+  vertical-align:1px;white-space:nowrap}
+/* ---- one function's own drawing (CodeCharts), closed until opened ---- */
+.lb-fn-diagram{margin-top:8px;border-top:1px solid var(--line2);padding-top:8px}
+/* the flowchart. Its shapes are sized in the drawing's own coordinates, so
+   these rules carry only what a shape cannot: the type, and the weight of
+   the lines between them. */
+.ch-flow{display:block;max-width:100%;height:auto;margin:8px auto 4px}
+.ch-flow .t{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+.ch-flow .ln{font-family:var(--mono);font-size:9.5px;fill:var(--dim)}
+.ch-flow .l{font-size:10px;fill:var(--dim)}
+.ch-flow .e{stroke:var(--dim);stroke-width:1.2;fill:none}
+.ch-flow .e.back{stroke-dasharray:3 3}
+.ch-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--dim);
+  font-size:10.5px;margin-bottom:8px}
+.ch-key{display:flex;align-items:center;gap:5px}
+.ch-key i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.ch-rail{border-left:2px solid var(--line2);margin-left:5px;padding-left:10px}
+.ch-nest{margin-left:12px}
+.ch-tag{font-size:9.5px;letter-spacing:.1em;color:var(--dim);margin:4px 0 2px}
+.ch-step,.ch-head{font-family:var(--mono);font-size:11px;padding:4px 9px;
+  border:1px solid var(--line);border-left-width:3px;border-radius:4px;
+  margin:4px 0;display:flex;gap:8px;background:var(--panel2);color:var(--ink)}
+.ch-head{background:transparent}
+.ch-step i,.ch-head i{color:var(--dim);font-style:normal;min-width:24px}
+.ch-cols{display:flex;gap:10px;flex-wrap:wrap}
+.ch-card{flex:1;min-width:210px;background:var(--panel2);border:1px solid var(--line);
+  border-top:3px solid var(--line2);border-radius:5px;padding:9px 11px}
+.ch-title{font-family:var(--mono);font-size:11.5px;color:var(--ink);
+  border-bottom:1px solid var(--line2);padding-bottom:5px;margin-bottom:6px;
+  display:flex;gap:8px;align-items:baseline}
+.ch-title i{color:var(--dim);font-style:normal;font-size:10px;margin-left:auto}
+.ch-sides{display:flex;gap:9px;flex-wrap:wrap}
+.ch-side{flex:1;min-width:120px;border-left:2px solid var(--line2);padding-left:7px}
+.ch-ans{font-size:9.5px;letter-spacing:.1em;color:var(--accent);margin:5px 0 3px}
+.ch-line{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin:2px 0}
+.ch-dim{color:var(--dim)}
+.ch-none{font-size:11.5px;color:var(--dim);padding:6px 0}
+.ch-chips{display:flex;gap:6px;flex-wrap:wrap}
+.ch-chip{font-family:var(--mono);font-size:10.5px;background:var(--panel2);
+  border:1px solid var(--line);border-left-width:3px;border-radius:4px;
+  padding:3px 8px;color:var(--ink)}
+.ch-chip i{color:var(--dim);font-style:normal;margin-left:6px;font-size:9.5px}
+.ch-grid{width:100%;border-collapse:collapse;font-size:11px}
+.ch-grid th{text-align:left;color:var(--dim);font-weight:400;font-size:9.5px;
+  letter-spacing:.1em;border-bottom:1px solid var(--line2);padding:3px 7px}
+.ch-grid td{padding:4px 7px;border-bottom:1px solid var(--line);color:var(--muted)}
+.ch-grid td.ch-mono{font-family:var(--mono);color:var(--ink);border-left:3px solid var(--line2)}
+.ch-bars{display:flex;flex-direction:column;gap:5px}
+.ch-bar-row{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--muted)}
+.ch-bar-name{width:84px}
+.ch-bar{height:9px;border-radius:3px}
+.ch-bar-row b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ch-mono{font-family:var(--mono)}
+.lb-fn-callers{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:5px}
+.lb-where{font-size:11px;line-height:1.5;margin:2px 0 6px;word-break:break-all}
+.lb-doc{display:inline-flex;flex-direction:column;gap:2px;padding:6px 9px;margin:0 6px 6px 0;border:1px solid var(--line2);border-radius:6px;vertical-align:top}
+.lb-doc-name{font-size:12px;color:var(--ink)}
+.lb-where .lb-copy{color:var(--accent);text-decoration:underline;cursor:pointer;word-break:break-all}
+.lb-where .lb-copy-hint{color:var(--dim);margin-left:8px;white-space:nowrap}
+.lb-fn-inside{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:5px}
+.lb-fn-caller{color:var(--accent);cursor:pointer}
+.lb-fn-caller:hover{text-decoration:underline}
+.lb-fn-more{color:var(--accent);cursor:pointer;font-weight:700}
+.lb-fn-more:hover{text-decoration:underline}
+.lb-def{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;
+  padding:6px 10px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;margin-bottom:5px;font-size:12px}
+.lb-def .lb-fn-doc{flex-basis:100%;margin-top:2px}
+
+/* ---- ObjectCard (.oc-) — one object drawn as a card ---- */
+/* a card drawn on its own: as wide as its column allows and never wider than
+   its own drawing, which the svg's inline max-width holds it to */
+.oc-solo{display:block;width:100%;height:auto;margin:6px 0 4px;
+  background:var(--panel2);border-radius:10px}
+.oc-card rect{fill:var(--panel);stroke:var(--line2);stroke-width:1.2}
+/* a record is a shape read off how code builds and reads it, never declared:
+   its border is dashed so it never reads as a class */
+.oc-card.oc-record rect{stroke-dasharray:5 4}
+.oc-card-title{font-family:var(--mono);font-size:12.5px;font-weight:600;fill:var(--ink)}
+.oc-dec{font-size:10px;fill:var(--accent)}
+.oc-field{font-size:11px}
+.oc-mono{font-family:var(--mono);fill:var(--ink)}
+.oc-dim-text{font-size:10.5px;fill:var(--dim)}
+.oc-more{font-size:10px;fill:var(--dim);font-style:italic}
+/* one method of a card that lists every member, written as its signature */
+.oc-method{font-family:var(--mono);font-size:11px;fill:var(--ink)}
+.oc-badge{font-family:var(--mono);font-size:9.5px;fill:var(--dim)}
+/* a base outside the scanned code is named, never drawn as a relationship:
+   italic, so it reads as outside rather than as something the scan resolved */
+.oc-outside{font-size:10px;fill:var(--dim);font-style:italic}
+
+/* ---- InsideView (.iv-) -- the file page's graph of its own definitions ---- */
+.iv-note{font-size:12px;color:var(--dim);line-height:1.6;margin:0 0 10px;max-width:900px}
+.iv-toolbar{display:flex;gap:8px;margin:0 0 8px}
+.iv-chip{font-size:11px;letter-spacing:0;border:1px solid var(--line2);border-radius:11px;
+  padding:3px 10px;color:var(--muted);cursor:pointer;user-select:none}
+.iv-chip.iv-on{border-color:var(--ink);color:var(--ink);background:var(--panel)}
+/* the drawing's frame and the drawing: the svg carries its drawn size as its
+   width and height, never grows past it, and shrinks with its height
+   following to whatever its column offers -- so the whole drawing is always
+   in frame, and neither the frame nor the page ever scrolls sideways */
+.iv-canvas-wrap{max-width:100%}
+.iv-canvas{display:block;max-width:100%;height:auto;background:var(--panel2);border-radius:10px}
+/* fill:none alone leaves the SVG hit-test blind over this rect's own
+   interior in most engines, so the background would not catch the "click
+   empty canvas clears focus" control it carries without pointer-events set
+   explicitly */
+.iv-wall{fill:none;stroke:var(--line2);stroke-width:1;cursor:pointer;pointer-events:all}
+.iv-node{cursor:pointer}
+.iv-port{cursor:pointer}
+.iv-node rect{fill:var(--panel);stroke:var(--line2);stroke-width:1.2;transition:opacity .12s}
+.iv-node.iv-module rect{fill:var(--panel2);stroke-dasharray:2 3}
+/* a definition the List keeps under "Also defined here" -- a table, an
+   index -- sits on the inset ink, apart from the functions above it */
+.iv-node.iv-def rect{fill:var(--panel2)}
+.iv-node.iv-pinned rect{stroke:var(--accent);stroke-width:2}
+/* HIDDEN and DIMMED are never the same mechanism: dim is an opacity class a
+   pin adds to an element that IS in the markup; hidden is the drawing
+   choosing not to put an edge in the markup at all. Under a pin, every node
+   or port more than one drawn edge from the focus, and every edge that does
+   not touch the focus, carries iv-dim. */
+.iv-node.iv-dim,.iv-port.iv-dim,.iv-edge.iv-dim{opacity:.3}
+.iv-port.iv-pinned rect{stroke:var(--accent);stroke-width:2}
+.iv-label{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
+.iv-badge{font-family:var(--mono);font-size:9.5px;fill:var(--dim)}
+.iv-mono{font-family:var(--mono);fill:var(--ink)}
+.iv-more{font-size:10px;fill:var(--dim);font-style:italic}
+.iv-edge{fill:none;stroke:var(--line2);stroke-width:1.4;transition:opacity .12s}
+.iv-edge-call{stroke:var(--accent)}
+.iv-edge-isa{stroke:var(--ink)}
+.iv-edge-has{stroke:var(--ink)}
+.iv-edge-builds,.iv-edge-named{stroke:var(--dim)}
+.iv-edge-wall{stroke:var(--accent)}
+.iv-tri{fill:var(--panel2);stroke:var(--ink);stroke-width:1.2}
+.iv-diamond{fill:var(--ink)}
+.iv-arrow{fill:var(--accent)}
+.iv-wall-folder{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;fill:var(--dim)}
+.iv-port rect{fill:var(--panel);stroke:var(--line2);stroke-width:1}
+.iv-port-file{font-size:10px;fill:var(--ink)}
+.iv-port-line{font-size:9px;fill:var(--muted)}
+/* a "maybe" line (grade c): its named sites do not sum to the recorded count */
+.iv-port-line.iv-maybe{font-style:italic}
+/* the five wall grades read as five border colours, so a reader learns the
+   vocabulary once and never has to open a port to tell them apart */
+.iv-grade-a rect{stroke:var(--accent)}
+.iv-grade-b rect{stroke:var(--accent);stroke-dasharray:3 2}
+.iv-grade-c rect{stroke:#c98a1f}
+/* a line only attribute calls back (grade m) is a "maybe" too, for another reason */
+.iv-grade-m rect{stroke:#c98a1f;stroke-dasharray:3 2}
+.iv-grade-d rect{stroke:var(--dim)}
+.iv-grade-e rect{fill:url(#iv-hatch);stroke:var(--dim);stroke-dasharray:2 2}
+.iv-hatch-line{stroke:var(--line2);stroke-width:2}
+.iv-footer{font-size:11px;color:var(--dim);margin-top:8px}
+
+/* ---- ClassDiagram (.cd-) -- the Design view: the codebase drawn as its classes ---- */
+.cd-wrap{padding:20px 26px;overflow:auto;flex:1;min-height:0}
+.cp-next-shell #pane-design{overflow:auto}
+.cd-crumb{font-size:11px;color:var(--dim);margin-bottom:10px}
+.cd-link{cursor:pointer;color:var(--accent)}
+.cd-link:hover{text-decoration:underline}
+.cd-link:focus-visible,.cd-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cd-h1{font-size:24px;font-weight:700;margin-bottom:8px;display:flex;align-items:baseline;gap:10px}
+.cd-mono{font-family:var(--mono)}
+.cd-sub{font-size:12.5px;color:var(--dim);line-height:1.6;max-width:760px;margin-bottom:12px}
+.cd-note{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 8px;max-width:900px}
+/* the index tree: a folder head per row (the fold rules are .lb-fold's), its
+   opened contents indented under it on a rule */
+.cd-fold{font-size:13.5px;font-weight:600;padding:5px 0;max-width:980px}
+.cd-dir{font-family:var(--mono)}
+.cd-count{font-size:11px;font-weight:400;color:var(--dim)}
+.cd-in{margin:2px 0 8px 5px;padding-left:16px;border-left:1px solid var(--line2)}
+/* a level's head for the classes it lists without counts, said once */
+.cd-sec{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+  font-weight:700;margin:12px 0 6px}
+.cd-t{border-collapse:collapse;width:100%;max-width:980px;font-size:13px;margin:4px 0 6px;
+  background:var(--panel);border:1px solid var(--line2);border-radius:6px}
+.cd-t th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+  text-align:left;padding:9px 12px;border-bottom:1px solid var(--line2)}
+.cd-t td{padding:7px 12px;border-top:1px solid var(--line);vertical-align:middle;
+  overflow-wrap:anywhere}
+/* every table of a level gives its kind, name and file the same widths, so a table
+   with no count columns lines up under the ranked one: fixed layout, sized from each
+   table's first row; a table with no counts spans just those three columns (70%) */
+.cd-t{table-layout:fixed}
+/* a cell's width includes its padding, so the two tables' columns scale alike */
+.cd-t th,.cd-t td{box-sizing:border-box}
+.cd-t tr>:nth-child(1){width:8%}
+.cd-t tr>:nth-child(2){width:34%}
+.cd-t tr>:nth-child(3){width:28%}
+.cd-t tr>:nth-child(n+4){width:7.5%}
+.cd-t:not(:has(td.cd-num)){width:70%;max-width:686px}
+.cd-t:not(:has(td.cd-num)) tr>:nth-child(1){width:11.43%}
+.cd-t:not(:has(td.cd-num)) tr>:nth-child(2){width:48.57%}
+.cd-t:not(:has(td.cd-num)) tr>:nth-child(3){width:40%}
+/* at a phone's width the four counts cannot fit beside a name: the ranked table keeps its
+   order and drops its count columns (a class's own design states its counts), and every
+   table spans the column with the same three widths */
+@media (max-width:640px){
+  .cd-t .cd-num{display:none}
+  .cd-t,.cd-t:not(:has(td.cd-num)){width:100%;max-width:none}
+  .cd-t tr>:nth-child(1){width:11.43%}
+  .cd-t tr>:nth-child(2){width:48.57%}
+  .cd-t tr>:nth-child(3){width:40%}
+}
+.cd-row{cursor:pointer}
+.cd-row:hover{background:var(--panel2)}
+.cd-kind{font-size:10.5px;font-weight:400;color:var(--dim)}
+.cd-name{font-family:var(--mono);font-weight:700;color:var(--ink)}
+.cd-path{font-family:var(--mono);font-size:11.5px;color:var(--dim);overflow-wrap:anywhere}
+.cd-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* a measured zero stays on the row, dim, so the counts that are there read first */
+.cd-zero{color:var(--dim)}
+/* the drawing carries its own size as its width and height, never grows past
+   it, and shrinks with its height following to whatever its column offers --
+   so the whole diagram is always in frame and nothing scrolls sideways */
+.cd-canvas-wrap{max-width:100%;margin:4px 0 8px}
+.cd-canvas{display:block;max-width:100%;height:auto;background:var(--panel2);border-radius:10px}
+.cd-edge{fill:none;stroke:var(--ink);stroke-width:1.3}
+.cd-holds{stroke:var(--accent)}
+/* the triangle is filled with the canvas colour, so it reads as hollow */
+.cd-tri-head{fill:var(--panel2);stroke:var(--ink);stroke-width:1.3}
+.cd-open-head{fill:none;stroke:var(--accent);stroke-width:1.4}
+/* a label keeps a ring of canvas colour around its glyphs, so a line crossing
+   it never runs through a letter */
+.cd-label{font-family:var(--mono);font-size:10.5px;fill:var(--ink);paint-order:stroke;
+  stroke:var(--panel2);stroke-width:3px;stroke-linejoin:round}
+.cd-file{font-family:var(--mono);font-size:9px;fill:var(--accent);cursor:pointer}
+.cd-file:hover{text-decoration:underline}
+.cd-more{font-size:11px;fill:var(--dim);font-style:italic}
+.cd-ring{fill:none;stroke:var(--accent);stroke-width:2}
+.cd-box{cursor:pointer}
+.cd-box.cd-focus{cursor:default}
+/* a box that re-centres the diagram answers a pointer and the keyboard alike */
+.cd-box:not(.cd-focus):hover rect,.cd-box:focus-visible rect{stroke:var(--accent)}
+.cd-box:focus-visible,.cd-file:focus-visible{outline:none}
+.cd-file:focus-visible{text-decoration:underline}
+.cd-legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:11px;color:var(--dim);
+  margin:4px 0 8px;max-width:980px}

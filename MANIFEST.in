@@ -1,0 +1,35 @@
+# The source distribution (.tar.gz on PyPI) ships the packages, the README,
+# the three user documents included below, pyproject and the LICENSE, plus
+# the files the build itself adds (PKG-INFO, setup.cfg, the egg-info folder
+# and this file). Everything pruned or excluded below stays out of it.
+
+prune tests
+prune tools
+prune docs
+prune build
+prune dist
+
+# Two more top-level packages are left out of the distribution.
+prune ambit_telegraph
+prune ambit_contracts
+
+# Top-level folders named evidence, or starting evidence-, are left out.
+prune evidence-*
+prune evidence
+
+# The .ambit folder (it holds responsibility.jsonl) is left out: it is not
+# part of the installed package.
+prune .ambit
+
+# The user documents, read beside the README.
+include QUICKSTART.md
+include DATA-FLOW.md
+include ADDING-A-PACK.md
+
+# Two more root Markdown files and the root conftest.py are left out.
+exclude AGENTS.md
+exclude CHANGELOG.md
+exclude conftest.py
+
+global-exclude *.pyc
+global-exclude __pycache__/*

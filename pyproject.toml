@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ambitgraph"
+version = "0.9.9"
+description = "Read-only codebase scan: reusable units, families, roles, ownership candidates, duplication."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "AmbitGraph" }]
+keywords = ["codebase", "scan", "audit", "duplication", "refactoring", "reuse"]
+dependencies = ["pyyaml>=6"]
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.optional-dependencies]
+# Playwright, a browser-automation library: no ambit command needs it
+# (reading the cockpit or the map needs an ordinary browser, never browser
+# automation)
+ui = ["playwright>=1.40"]
+# the development extra: pytest and jsonschema, the same mcp bound as the
+# gate extra below, and the build backend
+dev = ["pytest>=7", "mcp>=1.2,<2", "jsonschema>=4", "setuptools>=77"]
+# the prompt-time gate's MCP server (`ambit gate serve`); optional so the
+# base install keeps its zero-network story
+# the <2 bound matters: ambitgraph/gate_server.py imports
+# mcp.server.fastmcp, which mcp 2.0.0 removed
+gate = ["mcp>=1.2,<2"]
+
+[project.scripts]
+ambit = "ambitgraph.cli:main"
+
+[tool.setuptools]
+# The distributed packages: the engine with its page package, and the map
+# product with its dialects. Each package ships its Python modules, plus the
+# data files that [tool.setuptools.package-data] below names for it.
+packages = ["ambitgraph", "ambitgraph.omniscient_next", "ambit_map", "ambit_map.dialects"]
+
+[tool.setuptools.package-data]
+# the demo copies this beside the built cockpit, so it must ship in the wheel
+ambitgraph = ["WALKTHROUGH.md"]
+# two documents for the reader, shipped inside the package so that an
+# installed copy carries them: ambit-map-enrich.md says how the optional
+# assistant pass over a map is run, and ambit-mapllm-contract.md gives the
+# shapes of the files that pass writes, for any assistant or script that
+# produces them. No module reads either file.
+ambit_map = ["ambit-map-enrich.md", "ambit-mapllm-contract.md"]
+# render_screen() reads every module and the stylesheet at render time
+# (_MODULES + next_embed.css); a wheel without them renders a broken
+# UrCode screen, so the whole asset set ships by pattern — a new module
+# file added to the package ships with it, never silently drops.
+"ambitgraph.omniscient_next" = ["*.js", "*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# an unregistered mark refuses instead of silently selecting nothing
+addopts = "--strict-markers"
+markers = [
+    "timing: asserts on a measured duration, a deadline wait, or a product timing constant",
+]
