@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ambitgraph"
-version = "0.9.9"
+version = "0.9.10"
 description = "Read-only codebase scan: reusable units, families, roles, ownership candidates, duplication."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -48,7 +48,7 @@ ambit = "ambitgraph.cli:main"
 packages = ["ambitgraph", "ambitgraph.omniscient_next", "ambit_map", "ambit_map.dialects"]
 
 [tool.setuptools.package-data]
-# the demo copies this beside the built cockpit, so it must ship in the wheel
+# the demo copies this into the root of its output folder, so it must ship in the wheel
 ambitgraph = ["WALKTHROUGH.md"]
 # two documents for the reader, shipped inside the package so that an
 # installed copy carries them: ambit-map-enrich.md says how the optional

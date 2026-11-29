@@ -116,10 +116,17 @@ LIGHT = {
 # as a SCOPED block (.cp-next-shell), never :root — an embedded fragment
 # must not restyle the host document. This set belongs to the embed alone
 # and is removed with it (tests/test_shell_urcode_next.py pins that).
+#
+# --dim is the ink of the small secondary text (column heads, paths under a
+# name, line numbers, notes). In each theme it is the palette's blue-grey at
+# the lightness that holds the 4.5:1 text floor against every ground it sits
+# on (--void, --panel, --panel2, --inset), with --panel2 the least favourable
+# in the dark and --inset in the light, and it stays below --muted and --ink
+# on each of them (tests/test_next_dim_ink_contrast.py).
 NEXT_EMBED = {
     "void": "#0b0e14", "panel": "#121722", "panel2": "#171e2b",
     "inset": "#0e1219",
-    "ink": "#e9edf4", "muted": "#a4afbf", "dim": "#6b788e",
+    "ink": "#e9edf4", "muted": "#a4afbf", "dim": "#7c889c",
     "line": "#232c3d", "line2": "#313c52",
     "accent": "#8ec33f", "gold": "#e8b04b",
     # one colour per kind of thing a function's drawing shows, so a reader
@@ -133,7 +140,7 @@ NEXT_EMBED = {
 NEXT_EMBED_LIGHT = {
     "void": "#eef0f3", "panel": "#ffffff", "panel2": "#e6e9ee",
     "inset": "#dfe3e9",
-    "ink": "#161a20", "muted": "#454e5b", "dim": "#6d7683",
+    "ink": "#161a20", "muted": "#454e5b", "dim": "#5c6470",
     "line": "#d2d7de", "line2": "#a7b0bc",
     "accent": "#4f7d13", "gold": "#a34e07",
     # the same seven kinds, darkened for a white background so each one

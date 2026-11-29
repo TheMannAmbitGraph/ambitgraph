@@ -10,6 +10,9 @@ THE PUBLIC SURFACE, and nothing else is reached from outside:
     TEXT_CAP                        the characters a drawn label may hold
     MAX_NODES_PER_FUNCTION          the flow tree this scan will record
     JUMP_KINDS                      the jump kinds this walker can record
+    JUMP_WORDS                      what each jump kind says to a reader
+    BRANCH_KEYS, ARM_KEYS           where a node holds more nodes
+    ARMS_BY_KIND                    which of those arms each node kind holds
     shape_module(text)              one module's rows, or None if unparseable
     build_function_shapes_artifact  the whole artifact for one repository
 
@@ -67,6 +70,17 @@ BRANCH_KEYS = ("yes", "no", "body", "otherwise", "always")
 #: Arms that are lists of their own little records, each holding nodes.
 ARM_KEYS = ("handlers", "cases")
 
+#: The arms each node kind holds, in the order the code runs them: the same
+#: keys as above, paired with the kinds that carry them, so a reader of the
+#: rows can tell a loop's `body` from a try's. A kind not named here holds no
+#: arm.
+ARMS_BY_KIND = {
+    "branch": ("yes", "no"),
+    "loop": ("body", "otherwise"),
+    "try": ("body", "handlers", "otherwise", "always"),
+    "switch": ("cases",),
+}
+
 _LOOP_NODES = (ast.For, ast.AsyncFor, ast.While)
 _DEF_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -76,19 +90,24 @@ _DEF_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 # ===========================================================================
 
 def _cut(text: str) -> str:
-    """One line, at most TEXT_CAP characters, cut on a word and marked.
+    """One line, at most TEXT_CAP characters, cut and marked.
 
     Collapses every run of whitespace so a statement written over three
-    lines reads as one label, then, when it is still too long, keeps the
-    last whole word that fits and marks the cut.
+    lines reads as one label, then, when it is still too long, cuts it on the
+    last space inside the cap when that keeps at least half of the cap, and
+    at the cap itself otherwise. A word cut that keeps less would shrink a
+    header of long names to its keyword: two loops would both read "for…"
+    and a handler "except…", and the reader could not tell them apart.
     """
     one_line = " ".join(text.split())
     if len(one_line) <= TEXT_CAP:
         return one_line
-    kept = one_line[:TEXT_CAP].rsplit(" ", 1)[0]
-    # A single word longer than the cap has no space to cut on: keep the
-    # characters that fit rather than returning an empty label.
-    return (kept or one_line[:TEXT_CAP]) + ELLIPSIS
+    within_cap = one_line[:TEXT_CAP]
+    # everything before the last space inside the cap; the whole of it when
+    # there is no space to cut on
+    to_last_word = within_cap.rsplit(" ", 1)[0]
+    kept = to_last_word if 2 * len(to_last_word) >= TEXT_CAP else within_cap
+    return kept + ELLIPSIS
 
 
 def _source(node, lines: list) -> str:
@@ -142,8 +161,10 @@ def _header_text(statement, lines: list) -> str:
     if isinstance(statement, ast.While):
         return "while " + _source(statement.test, lines)
     if isinstance(statement, (ast.For, ast.AsyncFor)):
-        return "for %s in %s" % (_source(statement.target, lines),
-                                 _source(statement.iter, lines))
+        # an `async for` keeps its keyword, so the label reads as written
+        return "%sfor %s in %s" % ("async " if isinstance(statement, ast.AsyncFor) else "",
+                                   _source(statement.target, lines),
+                                   _source(statement.iter, lines))
     if isinstance(statement, ast.Try) or _is_try_star(statement):
         return "try"
     if isinstance(statement, (ast.With, ast.AsyncWith)):
@@ -170,18 +191,40 @@ def _first_line_of(statement, lines: list) -> str:
     return first[:-1].rstrip() if first.endswith(":") else first
 
 
-def _handler_text(handler, lines: list) -> str:
-    """`except`, the exception it catches, and the name it binds.
+def _handler_text(handler, lines: list, star: bool = False) -> str:
+    """`except` (or `except*` in a try that catches exception groups), the
+    exception it catches, and the name it binds.
 
+    @param handler: one parsed handler (ast.ExceptHandler)
     @param lines: the module's lines as the parser numbers them, each with its
         own ending, from `merge._parser_lines` (list of str)
+    @param star: whether the handler's try is a `try/except*` (bool)
     @return: the handler's label (str)
     """
-    words = "except"
+    words = "except*" if star else "except"
     if handler.type is not None:
         words += " " + _source(handler.type, lines)
     if handler.name:
         words += " as " + handler.name
+    return words
+
+
+def _case_text(case, lines: list) -> str:
+    """A match case's label: its pattern, then ` if ` and its guard when it
+    has one.
+
+    A guarded case runs only for the values its guard admits, so a label of
+    the pattern alone would say the case runs for every value the pattern
+    matches. Both parts are cut from the source as the author wrote them.
+
+    @param case: one parsed case of a match statement (ast.match_case)
+    @param lines: the module's lines as the parser numbers them, each with its
+        own ending, from `merge._parser_lines` (list of str)
+    @return: the case's label, before it is cut to TEXT_CAP (str)
+    """
+    words = _source(case.pattern, lines)
+    if case.guard is not None:
+        words += " if " + _source(case.guard, lines)
     return words
 
 
@@ -251,7 +294,7 @@ def _flow(statements, lines: list) -> list:
             node["kind"] = "try"
             node["body"] = _flow(statement.body, lines)
             node["handlers"] = [
-                {"text": _cut(_handler_text(handler, lines)),
+                {"text": _cut(_handler_text(handler, lines, _is_try_star(statement))),
                  "line": handler.lineno,
                  "body": _flow(handler.body, lines)}
                 for handler in statement.handlers]
@@ -273,7 +316,7 @@ def _flow(statements, lines: list) -> list:
         elif _is_match(statement):
             node["kind"] = "switch"
             node["cases"] = [
-                {"text": _cut(_source(case.pattern, lines)),
+                {"text": _cut(_case_text(case, lines)),
                  "line": case.pattern.lineno,
                  "body": _flow(case.body, lines)}
                 for case in statement.cases]
@@ -288,27 +331,41 @@ def _flow(statements, lines: list) -> list:
     return nodes
 
 
-def _measure(flow, depth: int = 1):
-    """A flow tree's node count and its deepest nesting, in one walk."""
-    count, deepest = 0, depth - 1
+def _node_count(flow) -> int:
+    """How many nodes a flow tree holds, every arm at every depth counted: the
+    size the bound on one function's recorded structure is read against."""
+    count = 0
     for node in flow or ():
         count += 1
-        deepest = max(deepest, depth)
         for key in BRANCH_KEYS:
-            below_count, below_depth = _measure(node.get(key), depth + 1)
-            count += below_count
-            deepest = max(deepest, below_depth)
+            count += _node_count(node.get(key))
         for key in ARM_KEYS:
             for arm in node.get(key) or ():
-                below_count, below_depth = _measure(arm.get("body"), depth + 1)
-                count += below_count
-                deepest = max(deepest, below_depth)
-    return count, deepest
+                count += _node_count(arm.get("body"))
+    return count
 
 
 # ===========================================================================
 # the counts, the values, the calls
 # ===========================================================================
+
+def _blocks_of(statement) -> list:
+    """The statement blocks one compound statement holds, in source order.
+
+    Read by name rather than by kind -- a body, an else part, a finally, each
+    handler's body, each case's body -- so every walk below reaches the same
+    blocks, and a compound statement of a kind not named here still has its
+    blocks walked.
+
+    @param statement: one parsed statement (ast.stmt)
+    @return: each block it holds, a list of statements each (list of list)
+    """
+    blocks = [getattr(statement, field, None) or []
+              for field in ("body", "orelse", "finalbody")]
+    blocks.extend(arm.body for arm in getattr(statement, "handlers", None) or [])
+    blocks.extend(arm.body for arm in getattr(statement, "cases", None) or [])
+    return blocks
+
 
 def _statements_of(function) -> list:
     """Every statement inside one function, its nested definitions' own
@@ -322,19 +379,79 @@ def _statements_of(function) -> list:
             if isinstance(statement, _DEF_NODES) \
                     or isinstance(statement, ast.ClassDef):
                 continue
-            for field in ("body", "orelse", "finalbody"):
-                visit(getattr(statement, field, None) or [])
-            for arm in getattr(statement, "handlers", None) or []:
-                visit(arm.body)
-            for arm in getattr(statement, "cases", None) or []:
-                visit(arm.body)
+            for block in _blocks_of(statement):
+                visit(block)
 
     visit(_own_body(function))
     return found
 
 
-def _counts(function, flow) -> dict:
-    """The six counts, every one stated even when it is zero."""
+def _is_elif(statement, lines: list) -> bool:
+    """Whether an if statement's else part is an `elif`.
+
+    The parser gives an `elif` and an `else:` holding an if the same tree: an
+    else part of exactly one if. Only the source tells them apart, by the
+    keyword written where that inner if starts, and the two read differently:
+    an elif is written at its if's indentation, an if inside `else:` one
+    indentation deeper.
+
+    @param statement: one parsed if statement (ast.If)
+    @param lines: the module's lines as the parser numbers them, each with its
+        own ending, from `merge._parser_lines` (list of str)
+    @return: True when the else part is written as an elif (bool)
+    """
+    if len(statement.orelse) != 1 or not isinstance(statement.orelse[0], ast.If):
+        return False
+    return _source(statement.orelse[0], lines).startswith("elif")
+
+
+def _depth(statements, lines: list, level: int = 1) -> int:
+    """How many levels of indentation one block's steps are written at.
+
+    Each statement is a step at `level`, and each block a compound statement
+    holds sits one level in, as the source indents it. Four statements are
+    read apart from that rule: a with block's body continues at the with's
+    own level, since the flow draws it in sequence after its header; an elif
+    continues its if's chain at that if's level, since the source writes it
+    at that indentation, though the Steps chart and the flowchart draw each
+    elif inside the no answer of the question before it, one level deeper; a
+    match's case bodies sit one level in from the match, their case line
+    adding none; and a function or class defined here is one step, its body
+    left to its own row. A block that holds no statement holds no step and
+    reads 0.
+
+    @param statements: one block's statements (list of ast.stmt)
+    @param lines: the module's lines as the parser numbers them, each with its
+        own ending, from `merge._parser_lines` (list of str)
+    @param level: the level this block's statements sit at (int)
+    @return: the deepest level a step reaches, 0 for no step (int)
+    """
+    deepest = 0
+    for statement in statements:
+        deepest = max(deepest, level)
+        if isinstance(statement, _DEF_NODES) or isinstance(statement, ast.ClassDef):
+            continue
+        if isinstance(statement, (ast.With, ast.AsyncWith)):
+            deepest = max(deepest, _depth(statement.body, lines, level))
+            continue
+        if isinstance(statement, ast.If) and _is_elif(statement, lines):
+            # the if's own body one level in, its elif at the if's own level
+            deepest = max(deepest, _depth(statement.body, lines, level + 1),
+                          _depth(statement.orelse, lines, level))
+            continue
+        for block in _blocks_of(statement):
+            deepest = max(deepest, _depth(block, lines, level + 1))
+    return deepest
+
+
+def _counts(function, lines: list) -> dict:
+    """The six counts, every one stated even when it is zero.
+
+    @param function: one parsed function (ast.FunctionDef or AsyncFunctionDef)
+    @param lines: the module's lines as the parser numbers them, each with its
+        own ending, from `merge._parser_lines` (list of str)
+    @return: each of COUNT_NAMES with its number (dict)
+    """
     statements = _statements_of(function)
     return {
         "statements": len(statements),
@@ -342,7 +459,7 @@ def _counts(function, flow) -> dict:
         "loops": sum(1 for s in statements if isinstance(s, _LOOP_NODES)),
         "exits": sum(1 for s in statements if isinstance(s, ast.Return)),
         "raises": sum(1 for s in statements if isinstance(s, ast.Raise)),
-        "depth": _measure(flow)[1],
+        "depth": _depth(_own_body(function), lines),
     }
 
 
@@ -499,9 +616,9 @@ def shape_module(text: str):
     rows = []
     for function in _definitions(tree):
         flow = _flow(_own_body(function), lines)
-        nodes, _ = _measure(flow)
+        nodes = _node_count(flow)
         row = {"name": function.name, "def_line": function.lineno,
-               "counts": _counts(function, flow),
+               "counts": _counts(function, lines),
                "values": _values(function), "calls": _calls(function)}
         row["recursive"] = _calls_itself(function, row["calls"])
         if nodes > MAX_NODES_PER_FUNCTION:

@@ -9,8 +9,11 @@
      new SingleGraph(containerEl, data)
      .setSeed(fileId)         -> bool
      .seedByQuery(query)      -> bool   (prefers the most-connected match)
-     .setMode('lanes'|'fan')
+     .setMode('lanes'|'fan'|'orbit'|'radial'|'table'|'ledger')
      .destroy()
+     .onListChange = (mode) => {}   after every setMode and every setSeed,
+                                    so a control that counts what the Graph
+                                    lists can count again
 
    Scope: LANES = inbound
    folder-lanes left, seed centre, outbound right, trunk width =
@@ -154,6 +157,7 @@ class SingleGraph {
     this.mode = "lanes";
     this.seed = -1;
     this.onOpenWhole = null;
+    this.onListChange = null;
     this.filter = {dir:"both", inc:true, call:true, minW:1, folders:null};
 
     const PAL = ["#6ea8ff","#ff7d9e","#8b96a8","#a78bfa","#45d6c2","#66d17a",
@@ -176,6 +180,7 @@ class SingleGraph {
       '    <span class="sg-mode" data-m="orbit" role="button" tabindex="0">Orbit</span>' +
       '    <span class="sg-mode" data-m="radial" role="button" tabindex="0">Radial</span>' +
       '    <span class="sg-mode" data-m="table" role="button" tabindex="0">Table</span>' +
+      '    <span class="sg-mode" data-m="ledger" role="button" tabindex="0">Ledger</span>' +
       '    <span class="sg-mode" data-fit="1" role="button" tabindex="0" title="fit">⊙</span>' +
       '  </div>' +
       '</div>';
@@ -215,6 +220,19 @@ class SingleGraph {
       const t = e.target.closest("[data-seed]");
       if (t) this.setSeed(Number(t.getAttribute("data-seed")));
     });
+    /* a door the canvas draws as a focusable button (a Ledger or Table row's
+       Library and re-seed doors, an entry card) answers Enter and Space as a
+       native button does: the key becomes a click on that door, so the one
+       click handler above decides what it opens. A key press is never the end
+       of a drag, so the drag guard is cleared first. */
+    this._canvas.addEventListener("keydown", keyHandler(PRESS_KEYS, e => {
+      // the focused door the key landed on, if it is one this canvas drew
+      const door = e.target.closest ? e.target.closest('[role="button"]') : null;
+      if (!door || !this._canvas.contains(door)) return;
+      e.preventDefault();
+      this._panMoved = false;
+      door.click();
+    }));
     /* zoom in and out in different areas: wheel zooms the
        diagram about the cursor, drag pans it — viewBox arithmetic, no
        physics, the graph STATES while the map FEELS */
@@ -263,10 +281,18 @@ class SingleGraph {
   }
 
   setMode(m){
-    this.mode = ["fan","orbit","radial","table"].includes(m) ? m : "lanes";
+    this.mode = ["fan","orbit","radial","table","ledger"].includes(m) ? m : "lanes";
     this.container.querySelectorAll(".sg-mode").forEach(el=>
       el.classList.toggle("sg-on", el.dataset.m===this.mode));
     if(this.seed>=0) this._render();
+    this._listChanged();
+  }
+
+  /* Tell whoever counts what the Graph lists that the list changed: the
+     Filter's match count depends on the mode and on the seed, so a new mode
+     or a new seed must be counted again. */
+  _listChanged(){
+    if(typeof this.onListChange==="function") this.onListChange(this.mode);
   }
 
   setSeed(i){
@@ -278,6 +304,7 @@ class SingleGraph {
       escMarkup(this.data.nodes[i].id) + "</span>" +
       " <span class='sg-dim'>· the seed and everything one hop away · click any file to re-seed</span>";
     this._render();
+    this._listChanged();
     return true;
   }
 
@@ -286,29 +313,52 @@ class SingleGraph {
   /* ---------------- internals ---------------- */
 
   _neigh(applyFilter=true){
-    // inbound/outbound entries, deduped per file, weights summed
+    // inbound/outbound entries, deduped per file, weights summed. Beside the
+    // summed weight each entry keeps its call sites and whether an include
+    // links it, apart: an include weighs 1, so the weight alone mixes the two
     const i=this.seed, N=this.data.nodes, F=this.filter;
     const IN=new Map(), OUT=new Map();
-    let unpIn=0, unpOut=0;
+    // the far files of the unproven includes the Filter shows, each way
+    const unprovenIn=new Set(), unprovenOut=new Set();
+    // fold one proven edge into its file's entry
+    const fold=(r,e)=>{ r.w+=e.w; r.call=r.call||e.k==="call";
+      if(e.k==="call") r.sites+=e.w; else r.inc=true; };
+    // whether the Filter shows an include matched by name but not proven, that
+    // runs the way `hidden` is not and reaches the file `far`: includes checked,
+    // no minimum of call sites (an include has none), and the far file's folder chosen
+    const unprovenShown=(hidden,far)=>!applyFilter ||
+      (F.inc && F.dir!==hidden && F.minW<=1 && (!F.folders||F.folders.has(N[far].f)));
     this.data.edges.forEach(e=>{
-      if(e.k==="unp"){ if(e.t===i)unpIn++; if(e.s===i)unpOut++; return; }
+      if(e.k==="unp"){
+        if(e.t===i && unprovenShown("out", e.s)) unprovenIn.add(e.s);
+        if(e.s===i && unprovenShown("in", e.t)) unprovenOut.add(e.t);
+        return; }
       if(applyFilter){
         if(e.k==="call"&&!F.call)return;
         if(e.k==="inc"&&!F.inc)return;
       }
       if(e.t===i && (!applyFilter||F.dir!=="out")){
         if(applyFilter&&F.folders&&!F.folders.has(N[e.s].f))return;
-        const r=IN.get(e.s)||{j:e.s,w:0,call:false};
-        r.w+=e.w; r.call=r.call||e.k==="call"; IN.set(e.s,r); }
+        const r=IN.get(e.s)||{j:e.s,w:0,call:false,sites:0,inc:false};
+        fold(r,e); IN.set(e.s,r); }
       if(e.s===i && (!applyFilter||F.dir!=="in")){
         if(applyFilter&&F.folders&&!F.folders.has(N[e.t].f))return;
-        const r=OUT.get(e.t)||{j:e.t,w:0,call:false};
-        r.w+=e.w; r.call=r.call||e.k==="call"; OUT.set(e.t,r); }
+        const r=OUT.get(e.t)||{j:e.t,w:0,call:false,sites:0,inc:false};
+        fold(r,e); OUT.set(e.t,r); }
     });
-    if(applyFilter&&F.minW>1){
-      [...IN.keys()].forEach(k=>{ if(IN.get(k).w<F.minW) IN.delete(k); });
-      [...OUT.keys()].forEach(k=>{ if(OUT.get(k).w<F.minW) OUT.delete(k); });
-    }
+    // "Minimum call sites" compares each direction's call sites, never the
+    // summed weight, in which an include counts as one more site. The entries
+    // it drops are kept apart, so a view that lists each file once can still
+    // name a direction the minimum hides
+    const belowIn=new Map(), belowOut=new Map();
+    // move each entry under the minimum out of its direction and into the kept-apart map
+    const drop=(from,into)=>[...from.keys()].forEach(k=>{
+      if(from.get(k).sites<F.minW){ into.set(k, from.get(k)); from.delete(k); } });
+    if(applyFilter&&F.minW>1){ drop(IN, belowIn); drop(OUT, belowOut); }
+    // an unproven include is counted once per far file, and never for a file
+    // a view already lists as a proven neighbour, whichever way it is linked
+    const unlisted=far=>[...far].filter(j=>!IN.has(j) && !OUT.has(j)).length;
+    const unprovenTargets=unlisted(unprovenOut), unprovenImporters=unlisted(unprovenIn);
     const lanes=new Map();
     IN.forEach(r=>{ const f=N[r.j].f;
       const L=lanes.get(f)||{f:f,files:[],total:0};
@@ -316,18 +366,27 @@ class SingleGraph {
     const laneArr=[...lanes.values()].sort((a,b)=>b.files.length-a.files.length);
     laneArr.forEach(L=>L.files.sort((a,b)=>b.w-a.w));
     return {IN, OUT:[...OUT.values()].sort((a,b)=>b.w-a.w),
-            lanes:laneArr, unpIn, unpOut};
+            lanes:laneArr, unprovenTargets, unprovenImporters, belowIn, belowOut};
   }
 
   setFilter(f){
     Object.assign(this.filter, f);
     if(this.seed>=0) this._render();
   }
+  /* The Filter panel's "N of M neighbours match", counted the way the drawn
+     mode lists them: the Ledger lists each file once however many directions
+     link it, so in that mode both numbers count distinct files; every other
+     mode counts one entry per direction, as its rows and cards do. The noun
+     comes in both numbers, `one` for a total of one and `label` for every
+     other total.
+     @return: {match, total, one, label} (object) */
   _filterStats(){
-    if(this.seed<0) return {match:0, total:0, label:"neighbours"};
+    if(this.seed<0) return {match:0, total:0, one:"neighbour", label:"neighbours"};
     const all=this._neigh(false), cur=this._neigh(true);
-    return {match:cur.IN.size+cur.OUT.length,
-            total:all.IN.size+all.OUT.length, label:"neighbours"};
+    // the files a neighbourhood links, each once whichever direction links it
+    const files=g=>new Set([...g.IN.keys(), ...g.OUT.map(r=>r.j)]).size;
+    const count=g=>this.mode==="ledger" ? files(g) : g.IN.size+g.OUT.length;
+    return {match:count(cur), total:count(all), one:"neighbour", label:"neighbours"};
   }
 
   /* an empty Graph offers ENTRY POINTS, never a blank pane */
@@ -348,7 +407,7 @@ class SingleGraph {
             n.label and n.id */
          /* the counts are escaped like the names beside them: a field the
             artifact declares a count carries whatever its producer wrote */
-         '<div class="sg-e-meta">'+esc(n.d)+' links · '+esc(n.in)+' inbound · '+esc(n.f)+'/</div></div>'; });
+         '<div class="sg-e-meta">'+countNoun(n.d, 'link', 'links')+' · '+esc(n.in)+' inbound · '+esc(n.f)+'/</div></div>'; });
     h+='</div></div>';
     this._canvas.innerHTML=h;
   }
@@ -359,7 +418,8 @@ class SingleGraph {
       this.mode==="fan"    ? this._fanSVG(g)    :
       this.mode==="orbit"  ? this._orbitSVG(g)  :
       this.mode==="radial" ? this._radialSVG(g) :
-      this.mode==="table"  ? this._tableHTML(g) : this._lanesSVG(g);
+      this.mode==="table"  ? this._tableHTML(g) :
+      this.mode==="ledger" ? this._ledgerHTML(g) : this._lanesSVG(g);
     const svg=this._canvas.querySelector("svg");
     if(svg){ const vb=svg.getAttribute("viewBox").split(" ").map(Number);
       this._vbBase={x:vb[0],y:vb[1],w:vb[2],h:vb[3]};
@@ -400,7 +460,7 @@ class SingleGraph {
     const outRest=g.OUT.length-outs.length;
     let ry=64; const outPos=[];
     outs.forEach(()=>{ outPos.push(ry); ry+=52; });
-    if(outRest>0||g.unpOut>0){ ry+=48; }
+    if(outRest>0||g.unprovenTargets>0){ ry+=48; }
     const H=Math.max(leftBottom, ry+40, 420);
     const seedY=H/2-52;
 
@@ -418,7 +478,7 @@ class SingleGraph {
     });
     if(restCount){ const yA=restY+22;
       s+='<path d="M 292 '+yA+' C 400 '+yA+' 420 '+(seedY+66)+' 508 '+(seedY+66)+'" '+
-         'fill="none" stroke="#6b788e" stroke-width="2.5" stroke-opacity=".45" stroke-dasharray="3 4" marker-end="url(#sg-ah)"/>'; }
+         'fill="none" stroke="var(--dim)" stroke-width="2.5" stroke-opacity=".45" stroke-dasharray="3 4" marker-end="url(#sg-ah)"/>'; }
     outs.forEach((r,k)=>{ const yB=outPos[k]+22; const f=N[r.j].f;
       const w=Math.min(10, 1.5+Math.log2(1+r.w)*1.8);
       s+='<path d="M 736 '+(seedY+44+k*6)+' C 800 '+(seedY+44+k*6)+' 800 '+yB+' 856 '+yB+'" '+
@@ -442,7 +502,10 @@ class SingleGraph {
            esc(fit(N[r.j].id.split("/").pop(), laneNameRoom, 10.5, true))+'</text>';
         s+='<text x="'+LANE_DOOR_X+'" y="'+fy+'" text-anchor="end" font-size="9.5" font-weight="700" '+
            'fill="var(--accent)" data-lib="'+r.j+'" style="cursor:pointer">'+LANE_DOOR+'</text>';
-        s+='<text x="278" y="'+fy+'" text-anchor="end" font-family="\'JetBrains Mono\',monospace" font-size="10" fill="var(--dim)">×'+esc(r.w)+'</text>'; });
+        // the number is the call sites the Filter's minimum compares; an
+        // include with no call has none, so nothing is printed beside it
+        if(r.call)
+          s+='<text x="278" y="'+fy+'" text-anchor="end" font-family="\'JetBrains Mono\',monospace" font-size="10" fill="var(--dim)">×'+esc(r.sites)+'</text>'; });
       if(L.files.length>SHOW_FILES)
         s+='<text x="56" y="'+(yy+38+nShow*17)+'" font-size="10.5" font-weight="700" fill="'+col+'" '+
            'data-expand="'+esc(L.f)+'" style="cursor:pointer">'+
@@ -450,8 +513,8 @@ class SingleGraph {
             : '+'+(L.files.length-SHOW_FILES)+' more in this lane — open')+'</text>'; });
     if(restCount)
       s+='<rect x="40" y="'+restY+'" width="252" height="36" rx="6" fill="none" stroke="var(--line2)" stroke-dasharray="4 3" data-expand-rest="1" style="cursor:pointer"/>'+
-         '<text x="56" y="'+(restY+23)+'" font-size="11" fill="var(--muted)" data-expand-rest="1" style="cursor:pointer">+'+restLanes.length+
-         ' other folders · '+restCount+' files — open</text>';
+         '<text x="56" y="'+(restY+23)+'" font-size="11" fill="var(--muted)" data-expand-rest="1" style="cursor:pointer">+'+countNoun(restLanes.length, 'other folder', 'other folders')+
+         ' · '+countNoun(restCount, 'file', 'files')+' — open</text>';
     if(this._restExpanded && g.lanes.length>4)
       s+='<text x="40" y="'+(leftBottom+8)+'" font-size="11" font-weight="700" fill="var(--accent)" data-expand-rest="1" style="cursor:pointer">− collapse to the top four lanes</text>';
 
@@ -480,7 +543,7 @@ class SingleGraph {
        esc(fit(g.IN.size+' in · '+g.OUT.length+' out · #'+this.rankOf(seed.in)+' most connected',
                196, 10, false))+'</text>';
     s+='<text x="524" y="'+(seedY+108)+'" font-size="10" letter-spacing=".5" fill="var(--dim)">'+
-       esc(fit(seed.sy+' symbols', 196, 10, false))+'</text>';
+       esc(fit(seed.sy+(seed.sy===1?' symbol':' symbols'), 196, 10, false))+'</text>';
     s+='<text x="524" y="'+(seedY+138)+'" font-size="11" font-weight="700" fill="var(--accent)" '+
        'data-open-whole="1" style="cursor:pointer">↗ see on the Whole map</text>';
 
@@ -498,7 +561,7 @@ class SingleGraph {
       const metaRoom=OUT_GRAPH_X - textW(OUT_GRAPH, 9.5, false)
                      - OUT_GAP - OUT_META_X;
       s+='<text x="'+OUT_META_X+'" y="'+(yy+32)+'" font-size="9.5" fill="var(--muted)">'+
-         esc(fit(n.f+' · '+(r.call? 'calls ×'+r.w+' sites' : 'include'),
+         esc(fit(n.f+' · '+(r.call? 'calls ×'+r.sites+(r.sites===1?' site':' sites') : 'include'),
                  metaRoom, 9.5, false))+'</text>';
       s+='<text x="'+OUT_LIB_X+'" y="'+(yy+32)+'" text-anchor="end" font-size="9.5" font-weight="700" '+
          'fill="var(--accent)" data-lib="'+r.j+'" style="cursor:pointer">'+OUT_LIB+'</text>';
@@ -507,12 +570,12 @@ class SingleGraph {
     let tailY=(outs.length? outPos[outs.length-1]+52 : 64);
     if(outRest>0)
       s+='<rect x="856" y="'+tailY+'" width="304" height="34" rx="6" fill="none" stroke="var(--line2)" stroke-dasharray="4 3" data-expand-out="1" style="cursor:pointer"/>'+
-         '<text x="870" y="'+(tailY+21)+'" font-size="10.5" fill="var(--muted)" data-expand-out="1" style="cursor:pointer">+'+outRest+' more targets — open</text>';
+         '<text x="870" y="'+(tailY+21)+'" font-size="10.5" fill="var(--muted)" data-expand-out="1" style="cursor:pointer">+'+countNoun(outRest, 'more target', 'more targets')+' — open</text>';
     if(this._outExpanded && g.OUT.length>6)
       s+='<text x="856" y="'+(tailY+(outRest>0?52:16))+'" font-size="10.5" font-weight="700" fill="var(--accent)" data-expand-out="1" style="cursor:pointer">− collapse targets</text>';
-    if(g.unpOut>0){ const uy=tailY+(outRest>0?42:0);
-      s+='<rect x="856" y="'+uy+'" width="304" height="34" rx="6" fill="none" stroke="#6b788e" stroke-dasharray="3 4"/>'+
-         '<text x="870" y="'+(uy+21)+'" font-size="10.5" fill="#6b788e">+'+esc(g.unpOut)+' unproven targets · matched, not proven</text>'; }
+    if(g.unprovenTargets>0){ const uy=tailY+(outRest>0?42:0);
+      s+='<rect x="856" y="'+uy+'" width="304" height="34" rx="6" fill="none" stroke="var(--dim)" stroke-dasharray="3 4"/>'+
+         '<text x="870" y="'+(uy+21)+'" font-size="10.5" fill="var(--dim)">+'+countNoun(g.unprovenTargets, 'unproven target', 'unproven targets')+' · matched, not proven</text>'; }
 
     s+='</svg>';
     return s;
@@ -576,7 +639,8 @@ class SingleGraph {
           // boundary: a label is budgeted to the margin on the side it grows
           // toward, and so can never leave the canvas.
           const room=rightward ? (W - tx - LABEL_MARGIN) : (tx - LABEL_MARGIN);
-          const label=N[r.j].id.split("/").pop()+(r.w>1?' ×'+r.w:'');
+          // the name carries its call sites when there is more than one
+          const label=N[r.j].id.split("/").pop()+(r.sites>1?' ×'+r.sites:'');
           s+='<text x="'+tx+'" y="'+(y+4)+'" '+(rightward?'':'text-anchor="end" ')+
              'font-family="\'JetBrains Mono\',monospace" font-size="9.5" fill="var(--ink)" data-lib="'+r.j+'" style="cursor:pointer">'+
              esc(fit(label, room, 9.5, true))+'</text>'; }
@@ -637,7 +701,8 @@ class SingleGraph {
           // open canvas again: the label is budgeted to the drawing's edge on
           // the side it grows toward, so it cannot run off the starburst
           const room = right ? (W - tx - LABEL_MARGIN) : (tx - LABEL_MARGIN);
-          const label = N[r.j].id.split("/").pop()+(r.w>1?' ×'+r.w:'');
+          // the name carries its call sites when there is more than one
+          const label = N[r.j].id.split("/").pop()+(r.sites>1?' ×'+r.sites:'');
           s+='<text x="'+tx+'" y="'+(gy+4)+'" '+(right?'':'text-anchor="end" ')+
              'font-family="\'JetBrains Mono\',monospace" font-size="9.5" fill="var(--ink)" data-lib="'+r.j+'" style="cursor:pointer">'+
              esc(fit(label, room, 9.5, true))+'</text>'; }
@@ -664,7 +729,8 @@ class SingleGraph {
     const rows=[];
     g.IN.forEach(r=>rows.push({...r, dir:"in"}));
     g.OUT.forEach(r=>rows.push({...r, dir:"out"}));
-    rows.sort((a,b)=>b.w-a.w || N[a.j].id.localeCompare(N[b.j].id));
+    // the most call sites first, the number the Sites column prints
+    rows.sort((a,b)=>b.sites-a.sites || N[a.j].id.localeCompare(N[b.j].id));
     if(!rows.length) return '<div class="sg-empty">No proven edges on this seed.</div>';
     let h='<div class="sg-twrap"><table class="sg-t"><thead><tr>'+
       '<th>#</th><th>File</th><th>Folder</th><th>Direction</th>'+
@@ -676,12 +742,110 @@ class SingleGraph {
         '<td><span class="sg-dotc" style="background:'+col+'"></span>'+esc(n.f)+'</td>'+
         '<td class="sg-dim">'+(r.dir==="in"?"→ points at the seed":"← the seed reaches it")+'</td>'+
         '<td class="sg-dim">'+(r.call?"calls":"include")+'</td>'+
-        '<td class="sg-num">'+esc(r.w)+'</td>'+
+        // the call sites the Filter's minimum compares; an include alone has none
+        '<td class="sg-num">'+(r.call ? esc(r.sites) : '')+'</td>'+
         '<td><span class="sg-monolink" data-seed="'+r.j+'" role="button" tabindex="0">re-seed →</span></td></tr>'; });
+    // the foot counts what the rows show, which the Filter may have narrowed
     h+='</tbody></table>'+
-      '<div class="sg-tfoot">All '+rows.length+' proven neighbours · sorted by '+
+      '<div class="sg-tfoot">'+countNoun(rows.length, 'proven neighbour', 'proven neighbours')+' shown · sorted by '+
       'call sites · a table never gets worse as the repo grows · click a name '+
       'to open it in the Library, re-seed to re-aim the graph</div></div>';
+    return h;
+  }
+
+  /* The LEDGER view: the seed's proven neighbours as text columns, with no line drawn.
+     Logic: when no file carries a numeric depth the columns are file families, the
+     fuller first, and a sentence says so; the page data build_data writes carries no
+     depth, so this is the drawing the page shows. When a node does carry one, the
+     columns are its layers, ordered by depth so the importing layers come first and
+     a layer no import reaches comes last. Each neighbouring file is one row, naming each direction it
+     is linked in with that direction's own kinds of link: "include" when an include
+     links it, and its call sites when calls do, never the two summed into one number,
+     because an include weighs 1 in the page data. A file listed for one direction still
+     names its other direction when the Filter's minimum of call sites hides that one,
+     marked as below the minimum, so a file linked both ways never reads as one-way. Each column is a one-column table
+     headed by its name and its count of files, so its containment is the cell's; each
+     row holds the file's Library door and its re-seed door in sibling cells, because the click handler reads data-lib
+     before data-seed and a nested re-seed would open the Library instead.
+     @param g: the seed's filtered neighbourhood, as _neigh() returns it (object)
+     @return: the view's markup, or the no-edges sentence (string) */
+  _ledgerHTML(g){
+    const N=this.data.nodes, esc=escMarkup;
+    // one row per neighbouring file, holding its _neigh() entry for each direction it is linked in
+    const byFile=new Map();
+    const add=(r,dir)=>{ const f=byFile.get(r.j)||{j:r.j, inbound:null, outbound:null};
+      f[dir]=r; byFile.set(r.j, f); };
+    g.IN.forEach(r=>add(r,"inbound"));
+    g.OUT.forEach(r=>add(r,"outbound"));
+    // a direction under the Filter's minimum joins only a file already listed, marked
+    // as below it, so a file linked both ways never reads as linked one way
+    const below=(r,dir)=>{ const f=byFile.get(r.j);
+      if(f && !f[dir]) f[dir]={...r, below:true}; };
+    g.belowIn.forEach(r=>below(r,"inbound"));
+    g.belowOut.forEach(r=>below(r,"outbound"));
+    const rows=[...byFile.values()];
+    // the includes the scan matched to or from the seed by name but could not
+    // prove, counted per file and only for a file no row already lists, in the
+    // words Lanes uses for them; empty when there are none
+    const unpOut=g.unprovenTargets, unpIn=g.unprovenImporters;
+    const unproven=[unpOut>0 ? '+'+countNoun(unpOut, 'unproven target', 'unproven targets')+' · matched, not proven' : '',
+      unpIn>0 ? '+'+countNoun(unpIn, 'unproven importer', 'unproven importers')+' · matched, not proven' : ''].filter(Boolean).join('; ');
+    if(!rows.length) return '<div class="sg-empty">No proven edges on this seed.'+
+      (unproven ? ' '+unproven : '')+'</div>';
+    // one direction's kinds of link, worded as the Library's Connections words a
+    // file: "include" when an include links it, "calls ×N sites" when calls do
+    const kinds=d=>[d.inc ? 'include' : '',
+      d.call ? 'calls ×'+esc(d.sites)+(d.sites===1?' site':' sites') : ''].filter(Boolean).join(' · ');
+    // a row's second line: each direction the file is linked in, with that direction's
+    // kinds, and the Filter's minimum named on a direction that falls under it
+    const way=(words,d)=>words+' · '+kinds(d)+
+      (d.below ? ' · below the Filter\'s minimum of '+esc(this.filter.minW)+' call sites' : '');
+    // a row's call sites over both directions, the number its column sorts by
+    const sitesOf=r=>(r.inbound ? r.inbound.sites : 0)+(r.outbound ? r.outbound.sites : 0);
+    const said=r=> r.inbound && r.outbound
+      ? '↔ '+way('points at the seed', r.inbound)+'; '+way('the seed reaches it', r.outbound)
+      : r.inbound ? '→ '+way('points at the seed', r.inbound) : '← '+way('the seed reaches it', r.outbound);
+    // layers only when the run measured a depth for at least one file
+    const byLayer=N.some(n=>typeof n.depth==="number");
+    // a column's key: the file's layer when depths were measured, else its family
+    const keyOf=n=>String((byLayer ? n.layer : n.fam) ?? "");
+    const cols=new Map();
+    rows.forEach(r=>{ const n=N[r.j], key=keyOf(n);
+      const col=cols.get(key)||{key:key, depth:(byLayer && typeof n.depth==="number") ? n.depth : null, rows:[]};
+      col.rows.push(r); cols.set(key, col); });
+    // by layer: measured depths first, importer before imported, then by name;
+    // by family: the fuller column first, then by name
+    const ordered=[...cols.values()].sort((a,b)=> byLayer
+      ? ((a.depth===null)-(b.depth===null) || (a.depth??0)-(b.depth??0) || a.key.localeCompare(b.key))
+      : (b.rows.length-a.rows.length || a.key.localeCompare(b.key)));
+    // a family's display name, from the page's own taxonomy rows
+    const famName=k=>((this.data.families||[]).find(f=>f.key===k)||{}).name||k;
+    let h='<div class="sg-l-wrap">';
+    // the sentence says how the columns are grouped and nothing about what the run
+    // measured: the run's layers live in a file this page does not read
+    if(!byLayer) h+='<div class="sg-l-note">The Ledger groups the neighbours by file family.</div>';
+    h+='<div class="sg-l-cols">';
+    ordered.forEach(col=>{
+      col.rows.sort((a,b)=>sitesOf(b)-sitesOf(a) || N[a.j].id.localeCompare(N[b.j].id));
+      const head = byLayer
+        ? esc(col.key||"(root)")+(col.depth===null?' <span class="sg-dim">· no import reaches it</span>':' <span class="sg-dim">· depth '+esc(col.depth)+'</span>')
+        : 'family: '+esc(famName(col.key)||"none");
+      h+='<table class="sg-t sg-l-col" '+(byLayer?'data-layer':'data-family')+'="'+esc(col.key)+'">'+
+         '<thead><tr><th class="sg-l-head" colspan="2">'+head+' · <span class="sg-l-n">'+col.rows.length+'</span></th></tr></thead><tbody>';
+      // a row names its file by the label the page computed over the whole run,
+      // so two files sharing a base name never read alike
+      col.rows.forEach(r=>{ const n=N[r.j];
+        h+='<tr class="sg-l-row"><td><span class="sg-monolink" data-lib="'+r.j+'" role="button" tabindex="0">'+
+           esc(n.label)+'</span>'+
+           '<div class="sg-dim">'+said(r)+'</div></td>'+
+           '<td><span class="sg-monolink" data-seed="'+r.j+'" role="button" tabindex="0">re-seed →</span></td></tr>'; });
+      h+='</tbody></table>'; });
+    // the foot counts the files shown, which the Filter may have narrowed
+    h+='</div><div class="sg-tfoot">'+countNoun(rows.length, 'proven neighbour', 'proven neighbours')+' shown in '+
+       (byLayer ? countNoun(ordered.length, 'layer', 'layers')+' · importer layers first'
+                : countNoun(ordered.length, 'family', 'families'))+
+       (unproven ? ' · '+unproven : '')+
+       ' · no line is drawn · click a name to open it in the Library</div></div>';
     return h;
   }
 
@@ -714,7 +878,7 @@ class SingleGraph {
       const L=isRest?null:cols[k];
       const x=colX(k)+colW/2, yA=40+colH;
       const w=isRest?2.5:Math.min(16, 2+Math.log2(1+L.total)*2.4);
-      const col=isRest?"#6b788e":FC[L.f];
+      const col=isRest?"var(--dim)":FC[L.f];
       s+='<path d="M '+x+' '+yA+' C '+x+' '+(yA+120)+' '+seedX+' '+(seedY-120)+' '+seedX+' '+(seedY-14)+'" '+
          markupAttrs({fill:"none", stroke:col, "stroke-width":w, "stroke-opacity":".55",
                       "stroke-linecap":"round"})+
@@ -735,9 +899,9 @@ class SingleGraph {
            '<text x="'+(x+8)+'" y="'+(yy+15)+'" font-size="10" fill="var(--muted)">+'+
            (L.files.length-SHOW_FILES)+' more</text>'; } });
     if(restCount){ const x=colX(cols.length);
-      s+='<text x="'+x+'" y="30" font-size="11.5" font-weight="700" fill="#6b788e">'+rest.length+' other folders</text>'+
+      s+='<text x="'+x+'" y="30" font-size="11.5" font-weight="700" fill="var(--dim)">'+countNoun(rest.length, 'other folder', 'other folders')+'</text>'+
          '<rect x="'+x+'" y="44" width="'+colW+'" height="21" rx="4" fill="none" stroke="var(--line2)" stroke-dasharray="4 3"/>'+
-         '<text x="'+(x+8)+'" y="59" font-size="10" fill="var(--muted)">'+restCount+' files</text>'; }
+         '<text x="'+(x+8)+'" y="59" font-size="10" fill="var(--muted)">'+countNoun(restCount, 'file', 'files')+'</text>'; }
 
     // Seed box. The rows below are spaced by what the taller label's own box
     // needs: the filename draws at 15px and its box reaches about 6px under

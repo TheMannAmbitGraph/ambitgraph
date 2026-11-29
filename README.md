@@ -39,7 +39,7 @@ Updating the tool is not the same as refreshing a map: after your code changes, 
 
 ## The cockpit
 
-`ambit cockpit --runs <dir>` builds the Cockpit, a static dashboard page over a folder of scan runs. When a `portal.json` (in `<dir>`, or named with `--portal`) points its `urcode_root` at a map's output folder, the page also gains an UrCode tab: that map's Graph, Library and whole map on one dark screen.
+`ambit cockpit --runs <dir>` builds the Cockpit, a static dashboard page over a folder of scan runs. When a `portal.json` (in `<dir>`, or named with `--portal`) points its `urcode_root` at a map's output folder, the page also gains an UrCode tab: that map's Graph, Design, Library and whole map on one screen.
 
 The gate that IDE assistants query before they generate code (`ambit gate serve`) is set up in QUICKSTART.md, section 6.
 
@@ -65,9 +65,10 @@ No model runs, no tokens burn, no key exists. If you want more than the map, you
 
 ## In this version
 
-Search finds functions and tables by name. The Library groups every file the
-scan read into families. The Graph draws one file and everything one hop from
-it, and every row in the Library opens it.
+Search finds a file by any part of its path, and functions and tables by name.
+The Library groups every file the scan read into families. The Graph draws one
+file and everything one hop from it, and every row in the Library opens it.
 
-Search does not find routes or file names. Drawn connections do not carry
-their meaning beside them. There are no written explanation pages.
+Search does not find routes. No drawn connection is explained: nothing on the
+page says what a link between two files is for. There are no written
+explanation pages.

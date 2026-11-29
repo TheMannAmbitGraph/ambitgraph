@@ -291,7 +291,7 @@ def _class_extra(node) -> dict:
 
 def _annotation_holds(type_text: str, unit: str, index: dict, bindings: dict,
                       known_uids: set,
-                      module_names: set = frozenset()) -> dict | None:
+                      module_names: dict) -> dict | None:
     """The known class an annotation names, and whether it names many of them.
 
     Re-parses the annotation as an expression rather than matching its text: a
@@ -321,7 +321,8 @@ def _annotation_holds(type_text: str, unit: str, index: dict, bindings: dict,
 
 
 def _resolve_one_base(base: str, unit: str, index: dict, bindings: dict,
-                      known_uids: set, module_names: set = frozenset()) -> dict | None:
+                      known_uids: set, module_names: dict,
+                      defining: dict | None = None) -> dict | None:
     """Which declared class one base name refers to, or None when unknowable.
 
     Two ways a base resolves, and no third. Its own file first: a class declared
@@ -334,6 +335,16 @@ def _resolve_one_base(base: str, unit: str, index: dict, bindings: dict,
     instead: a named absence beats a wrong edge, which is this artifact's rule
     everywhere else too.
 
+    Nor is the class being defined ever its own base. While `class Echo(Echo):`
+    runs, the name still means what it meant before the statement -- an import,
+    or an earlier class of the file -- so a same-file answer that is `defining`
+    itself is passed over and the imports answer instead; an import from outside
+    the scanned code leaves the base unresolved, which cuts the chain. Where the
+    file declares the name more than once before `defining`, the name means
+    the NEAREST earlier module-level class of it, the one the file bound last:
+    of three `Tri`, each built on the one before, the third is built on the
+    second.
+
     Then the file's OWN IMPORTS -- the `from X import Name` bindings, resolved
     through the call graph's own resolver so a base and a call edge agree about
     what a repo import means.
@@ -344,11 +355,16 @@ def _resolve_one_base(base: str, unit: str, index: dict, bindings: dict,
     Those come back None and are NAMED as unresolved, never dropped and never
     guessed -- a tree short a parent with no word said is the failure this whole
     field exists to prevent.
+
+    `index` maps (unit, name) to every class of that name in the unit, in line
+    order; `module_names` maps each module-level class name of the unit to the
+    lines it is declared on.
     """
     if not base.isidentifier():
         return None
     if base in module_names:
-        same_file = index.get((unit, base))
+        same_file = _same_file_class(index.get((unit, base), []),
+                                     module_names[base], defining)
         if same_file is not None:
             return same_file
     binding = bindings.get(base)
@@ -359,7 +375,34 @@ def _resolve_one_base(base: str, unit: str, index: dict, bindings: dict,
                                                     known_uids)
     if not resolved:
         return None
-    return index.get((target, original_name))
+    # an imported name answers with the file's first class of that name
+    return next(iter(index.get((target, original_name), [])), None)
+
+
+def _same_file_class(declared: list, module_lines, defining: dict | None) -> dict | None:
+    """Which class of its own file a base name means, or None for none.
+
+    Logic: for a class being defined, the latest module-level class of the name
+      declared above it, since that is what the name is bound to while its class
+      statement runs; with none above it, the file's first class of the name
+      unless that is the class being defined, which is never its own base. With
+      no class being defined, as for a field's annotation, the first class of
+      the name.
+    @param declared: every class of the file with that name, in line order (list)
+    @param module_lines: the lines the file declares a module-level class of
+      that name on (set)
+    @param defining: the class whose base is being resolved, or None (dict/None)
+    @return: the class's row, or None (dict/None)
+    """
+    if defining is not None:
+        # the module-level classes of the name declared above the class being defined
+        above = [row for row in declared if row["def_line"] in module_lines
+                 and row["def_line"] < defining["def_line"]]
+        if above:
+            return above[-1]
+    first = declared[0] if declared else None
+    # the class being defined is never its own base: the name meant something else
+    return first if first is not defining else None
 
 
 def _depth_of(row_key, resolved_parents: dict, seen=None) -> int:
@@ -432,23 +475,24 @@ def _resolve_relations(rows: list, by_unit: dict, known_uids: set,
 
     @param object_rebound: the units whose module scope binds the name `object` (set)
     """
-    # (unit, name) -> row. A name declared twice in one unit keeps its FIRST
-    # declaration, the lowest def_line, because rows arrive sorted.
+    # (unit, name) -> every row of that name in the unit, lowest def_line first
+    # because rows arrive sorted, so a base name resolves to the declaration it
+    # was bound to where the class statement stands
     index = {}
     for row in rows:
-        index.setdefault((row["unit"], row["name"]), row)
+        index.setdefault((row["unit"], row["name"]), []).append(row)
 
     resolved_parents = {}
     for row in rows:
         row_key = (row["unit"], row["name"], row["def_line"])
         bindings = by_unit.get(row["unit"], {})
-        module_names = module_classes.get(row["unit"], frozenset())
+        module_names = module_classes.get(row["unit"], {})
         resolved, unresolved, parent_keys = [], [], []
         for base in row["bases"]:
             if base == "object" and row["unit"] not in object_rebound:
                 continue  # the root every class has, never a parent of its own
             parent = _resolve_one_base(base, row["unit"], index, bindings,
-                                       known_uids, module_names)
+                                       known_uids, module_names, defining=row)
             if parent is None:
                 unresolved.append(base)
                 continue
@@ -638,8 +682,7 @@ def _fill_dispositions(rows, by_key, resolved_parents, extras, index,
                 continue
             held = _annotation_holds(field["type"], row["unit"], index,
                                      bindings, known_uids,
-                                     module_classes.get(row["unit"],
-                                                        frozenset()))
+                                     module_classes.get(row["unit"], {}))
             if held is not None:
                 holds.append(dict(field=field["name"], **held))
         row["holds"] = holds
@@ -842,7 +885,8 @@ def build_object_schema_artifact(repo, manifest: list, cfg, *,
     related_units = set()
     # the JS family's rows, kept apart so the relation pass never touches them
     js_rows = []
-    # per unit, the module-level class names a same-file base may bind to
+    # per unit, the module-level class names a same-file base may bind to, each
+    # with the lines it is declared on
     module_classes = {}
     # the units that bind the name `object` themselves, where a base written
     # `object` names what the file bound rather than the root every class has
@@ -880,9 +924,12 @@ def build_object_schema_artifact(repo, manifest: list, cfg, *,
                 extras[(row["unit"], row["name"], row["def_line"])] = extra
             _collect_record_facts(unit, tree, constructions, reads_by_function)
             # the names a base may bind to within this same file: module-level
-            # classes only, for the reason _resolve_one_base states
-            module_classes[unit] = {node.name for node in tree.body
-                                    if isinstance(node, ast.ClassDef)}
+            # classes only, for the reason _resolve_one_base states, each name
+            # with the lines it is declared on
+            module_classes[unit] = {}
+            for node in tree.body:
+                if isinstance(node, ast.ClassDef):
+                    module_classes[unit].setdefault(node.name, set()).add(node.lineno)
             if _binds_at_module_level(tree, "object"):
                 object_rebound.add(unit)
             # REUSED, not reimplemented: the call-graph pass already reads a
@@ -948,7 +995,14 @@ def build_object_schema_artifact(repo, manifest: list, cfg, *,
                             f"keys can each collect the other's readers"),
                 "declared": ("false on every row here -- these shapes are "
                              "inferred from how the code builds and reads them, "
-                             "never from a declaration the code makes")},
+                             "never from a declaration the code makes"),
+                # the rule's numbers as numbers, so a reader can restate the
+                # rule in its own words without parsing the text above
+                "thresholds": {"min_keys": RECORD_MIN_KEYS,
+                               "min_reads": RECORD_MIN_READS,
+                               "min_builds": RECORD_MIN_BUILDS,
+                               "read_widely": RECORD_READ_WIDELY,
+                               "keys_for_a_read": RECORD_KEYS_FOR_A_READ}},
             # The relation rules a reader of the DATA needs, for the same reason
             # the record rule travels with it: a semantics nobody states is a
             # semantics every reader guesses at differently.

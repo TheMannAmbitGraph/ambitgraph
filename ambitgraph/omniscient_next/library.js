@@ -385,10 +385,21 @@ class LibraryView {
     const totalUnlinked = cats.reduce((a,c)=>a+c.unlinked,0);
     let h = '<div class="lb-wrap">' +
       '<div class="lb-crumb">Library</div>' +
-      '<div class="lb-h1">' + this.data.nodes.length + " files across " +
-        cats.length + " kinds</div>" +
-      '<div class="lb-sub">' + totalUnlinked + " files have no static inbound edge — " +
-        "spread over " + cats.filter(c=>c.unlinked).length + " kinds, said per row below. " +
+      '<div class="lb-h1">' + countNoun(this.data.nodes.length, "file", "files") + " across " +
+        countNoun(cats.length, "kind", "kinds") + "</div>" +
+      // the line counts the unlinked files, the figure each kind's row prints:
+      // a file that points at others while nothing points at it has an edge
+      // and is not in the count, so the line does not call the count the
+      // files with no inbound edge
+      '<div class="lb-sub">' +
+        (totalUnlinked === 0
+          ? "No file is unlinked: a static edge starts or ends at every file. "
+          : countNoun(totalUnlinked, "file", "files") +
+            (totalUnlinked === 1 ? " is" : " are") +
+            " unlinked: no static edge starts or ends at " +
+            (totalUnlinked === 1 ? "it" : "them") + " — spread over " +
+            countNoun(cats.filter(c=>c.unlinked).length, "kind", "kinds") +
+            ", said per row below. ") +
         "Kinds come from the engine's own family scan, not from paths.</div>" +
       '<div class="lb-explain">' +
         "Files, definitions and connections are measured from the code alone: no model, no network. " +
@@ -437,7 +448,7 @@ class LibraryView {
     });
     if (reach.known) {
       h += '<div class="lb-sub">This scan did not read ' +
-        this._count(reach.excluded || 0, "file") +
+        countNoun(reach.excluded || 0, "file", "files") +
         " that its own bounds left out";
       if (reach.bounds && reach.bounds.length) {
         // each bound named with what it cost, most costly order as recorded
@@ -835,6 +846,7 @@ class LibraryView {
     // kinds of thing in it
     if (n.lane_note) h += '<div class="lb-sub">' + esc(n.lane_note) + "</div>";
     if (n.test_note) h += '<div class="lb-sub">' + esc(n.test_note) + "</div>";
+    h += this._noDiagramNote(n);
     // ⛔ THE ENTRY BUILDER IS CHOSEN BY A ROW'S KIND, read against the
     // engine's vocabulary, and there are THREE shapes, not two. Each of the
     // cheaper signals costs something real:
@@ -905,12 +917,6 @@ class LibraryView {
       '<span class="lb-fn-caller lb-link" data-lb="file|' + idx +
       '" role="button" tabindex="0">' + escMarkup(this.data.nodes[idx].label) +
       " ×" + sites + "</span>").join(" · ");
-  }
-
-  /* A count with its noun, in the singular exactly when the count is one:
-     1 file, 2 files. */
-  _count(number, noun) {
-    return number + " " + noun + (number === 1 ? "" : "s");
   }
 
   /* A non-empty "own words" line (a definition's or an "also defined"
@@ -1051,6 +1057,97 @@ class LibraryView {
       ObjectCard.render(objRow) + "</div>";
   }
 
+  /* The one sentence that says why a file's functions carry no Diagram, or
+   * nothing when every function carries one or the file defines none.
+   * Logic: four causes, each in its own words: the run carries no function
+   *   structure at all (the payload names no shaped languages, by carrying no
+   *   list or an empty one, since a lane that read no language read no
+   *   function's structure); the file's
+   *   language is not among the languages the run read function structure
+   *   for, which are named from the payload's own list; the run read the
+   *   language but not this file, said in the words of the reason the
+   *   payload carries (`_notReadWords`); or the run read the file and some of
+   *   its functions still have no structure at their line, said with how
+   *   many, and with the structures the scan set aside, by cause, when it
+   *   set any aside.
+   * @param n: the open file's payload node (object)
+   * @return: the sentence's markup, or "" (string)
+   */
+  _noDiagramNote(n) {
+    const callable = (n.fns || []).filter(row => this._callableKinds.has(row.kind));
+    if (!callable.length) return "";
+    const languages = this.data.shapes_languages;
+    let words = "";
+    if (!Array.isArray(languages) || !languages.length) {
+      words = "This run recorded no function structure, so no function carries a Diagram.";
+    } else if (!("shapes" in n)) {
+      // the list names the languages read for function structure alone; the
+      // run reads others for their symbols, so the words say which reading
+      words = "Function charts are drawn only for the languages this run read " +
+        "function structure for: " + languages.join(", ") + ".";
+    } else if (n.shapes_blind) {
+      words = this._notReadWords(n.shapes_blind);
+    } else {
+      words = this._unplacedWords(n, callable);
+    }
+    return words ? '<div class="lb-sub">' + escMarkup(words) + "</div>" : "";
+  }
+
+  /* The sentence for a file of a read language whose function structure the
+   * scan could not read, in the plain words of the reason the run recorded.
+   * Logic: the reason arrives as the producer's code; each code the page
+   *   knows has its own sentence, and any other states only that the
+   *   structure was not read, so no code ever reaches the reader.
+   * @param reason: the reason the run recorded for the file (string)
+   * @return: the sentence (string)
+   */
+  _notReadWords(reason) {
+    // what each reason the producer records means, said as a fact of this scan
+    const sentences = {
+      py_parse_error: "This scan could not parse this file as Python, so its functions carry no Diagram.",
+      py_unreadable: "This scan could not read this file, so its functions carry no Diagram.",
+    };
+    return Object.prototype.hasOwnProperty.call(sentences, reason)
+      ? sentences[reason]
+      : "This scan could not read this file's function structure, so its functions carry no Diagram.";
+  }
+
+  /* The sentence for a read file whose functions do not all have a
+   * structure at their line, or "" when they all do.
+   * Logic: counts the functions with no structure at their definition's
+   *   line, then names each refusal the scan counted while matching
+   *   structures to definitions, in the order it counts them; a structure
+   *   set aside and a function left without one are counted apart, because
+   *   one name bound twice is one cause and two functions.
+   * @param n: the open file's payload node (object)
+   * @param callable: the file's function rows (array)
+   * @return: the sentence, or "" (string)
+   */
+  _unplacedWords(n, callable) {
+    const missing = callable.filter(row => !n.shapes[String(row.line)]).length;
+    if (!missing) return "";
+    // what each refusal the scan counts means, in the order it counts them
+    const causes = [
+      ["same_name", "of a name bound more than once in one scope"],
+      ["orphan", "naming no function this scan listed"],
+      ["disagreement", "whose line no longer matches its function's"],
+      ["one_line", "on a line that holds two definitions"],
+    ];
+    const refused = n.shapes_refused || {};
+    const named = causes.filter(([key]) => refused[key] > 0)
+      .map(([key, meaning]) => refused[key] + " " + meaning);
+    const total = causes.reduce((sum, [key]) => sum + (refused[key] || 0), 0);
+    const head = missing + " of this file's functions " +
+      (missing === 1 ? "carries" : "carry") + " no Diagram";
+    if (!total) {
+      return head + ", because the scan recorded no structure at " +
+        (missing === 1 ? "its line." : "their lines.");
+    }
+    return head + "; the scan set aside " + total + " measured structure" +
+      (total === 1 ? "" : "s") + " it could not match to one function for certain: " +
+      named.join(", ") + ".";
+  }
+
   /* The shape row the run recorded for one function of the open file, or
      nothing when this run recorded none. The payload carries them on the
      node, keyed by the definition's own line, so a shape can never be
@@ -1070,7 +1167,10 @@ class LibraryView {
      nothing. Otherwise one caller sentence prints -- the group's shared-name
      sentence, the ordinary caller line, or, when nothing called it, a zero
      sentence that covers BOTH halves where the inside count was measured at
-     zero and only the other-files half where it was not. The zero is left
+     zero and only the other-files half where it was not -- or where the
+     file's own bodies call the name though the count holds none of those
+     calls, which for a name the file defines more than once adds that such
+     calls are not counted. The zero is left
      out entirely on a test file, whose note has already said it once for the
      whole page. The ambiguity sentence, when the name is ambiguous, follows
      whichever of those printed. Returns an array of ready HTML parts,
@@ -1110,22 +1210,34 @@ class LibraryView {
     const zeroSaidAlready = !!(node && node.test_note);
     const parts = [];
     if (group && row.callers.length) {
-      parts.push('<div class="lb-fn-callers">' + this._count(row.sites, "site") +
-        " in " + this._count(row.callers.length, "file") + " call " +
+      // the call sites are the sentence's subject, so the verb follows them
+      parts.push('<div class="lb-fn-callers">' + countNoun(row.sites, "site", "sites") +
+        " in " + countNoun(row.callers.length, "file", "files") +
+        (row.sites === 1 ? " calls " : " call ") +
         '<span class="lb-mono">' + esc(row.name) + "</span>, which this file defines " +
         row.same_name_lines.length + " times (lines " + row.same_name_lines.join(", ") +
         ") — the scan cannot tell which.</div>");
     } else if (row.callers.length) {
       parts.push(this._callerLineHTML(row));
     } else if (!row.ambiguous_definers && !zeroSaidAlready) {
+      // the file's own bodies call this name although the in-file count
+      // holds none of those calls: the count could not see them (a name
+      // defined more than once, a function nested in another), so no
+      // sentence here says no call came from inside the file
+      const unseenInside = row.inside && !row.inside.sites &&
+        this._callsByBareName(node, row.name);
       // both halves measured at zero read as ONE sentence, so the reader is
       // never left wondering about the file itself after being told only
       // about the others. A group keeps the other-files wording: its inside
       // use is spoken for at its own designated line, not here
-      if (!group && row.inside && row.inside.sites === 0) {
+      if (!group && row.inside && row.inside.sites === 0 && !unseenInside) {
         parts.push('<div class="lb-fn-callers">No call to it was ' +
           "recorded — not from another file, and not from inside this " +
           "one.</div>");
+      } else if (group && unseenInside) {
+        parts.push('<div class="lb-fn-callers">No other file\'s call to ' +
+          "it was recorded, and calls inside this file to a name it " +
+          "defines more than once are not counted.</div>");
       } else {
         parts.push('<div class="lb-fn-callers">No other file\'s call to ' +
           "it was recorded.</div>");
@@ -1139,6 +1251,15 @@ class LibraryView {
     return parts;
   }
 
+  /* Whether any function body of this file calls `name` by its bare name,
+     as the run recorded each body's calls (`node.shapes`). A call written on
+     an object is left out: it reaches whatever the object holds, never a
+     function by this file's own scope. */
+  _callsByBareName(node, name) {
+    return Object.values((node && node.shapes) || {}).some(shape =>
+      (shape.calls || []).some(call => call.kind === "name" && call.name === name));
+  }
+
   /* The "Called from N files · M sites:" line and its caller links, with
      the eight-caller fold: past the eighth caller a control opens the
      rest, held open by this row's own line in this._state.expanded so
@@ -1148,15 +1269,15 @@ class LibraryView {
     const folded = total > 8 && !this._state.expanded.has(row.line);
     // the first eight callers while folded, every caller once opened
     const shown = folded ? row.callers.slice(0, 8) : row.callers;
-    let h = '<div class="lb-fn-callers">Called from ' + this._count(total, "file") +
-      " · " + this._count(row.sites, "site") + ": " + this._callerLinks(shown);
+    let h = '<div class="lb-fn-callers">Called from ' + countNoun(total, "file", "files") +
+      " · " + countNoun(row.sites, "site", "sites") + ": " + this._callerLinks(shown);
     if (folded) {
       /* escMarkup and not a method-scope `esc`: this method declares no alias,
          so a bare `esc` would throw a ReferenceError wherever a function has
          more than eight callers. The shared name is in scope everywhere
          the modules are served, so no sink depends on which method holds it. */
       h += ' · <span class="lb-fn-more lb-link" data-lb="fnmore|' + escMarkup(row.line) +
-        '" role="button" tabindex="0">and ' + this._count(total - 8, "more file") + "</span>";
+        '" role="button" tabindex="0">and ' + countNoun(total - 8, "more file", "more files") + "</span>";
     }
     return h + "</div>";
   }
@@ -1273,8 +1394,8 @@ class LibraryView {
       '<div class="lb-h1 lb-mono">'+esc(n.label || n.id)+"</div>" +
       this._whereLine(n) +
       '<div class="lb-sub">'+esc(n.lang||"?")+
-      (n.ln?", "+esc(n.ln)+" lines":"")+"; the scan read "+this._count(n.sy, "symbol")+"; "+
-      this._count(inc.length, "file")+(inc.length === 1 ? " points" : " point")+" at it.</div>" +
+      (n.ln?", "+countNoun(n.ln, "line", "lines"):"")+"; the scan read "+countNoun(n.sy, "symbol", "symbols")+"; "+
+      countNoun(inc.length, "file", "files")+(inc.length === 1 ? " points" : " point")+" at it.</div>" +
       '<div class="lb-actions"><span class="lb-open lb-primary" data-lb="graph|'+i+'" role="button" tabindex="0">See it on the Graph →</span></div>' +
       this._fileViewSwitch() +
       '<div class="lb-cols"><div class="lb-main">';
@@ -1295,7 +1416,7 @@ class LibraryView {
       const m = N[r.j];
       const kinds = [];
       if (r.inc) kinds.push("include");
-      if (r.call) kinds.push("calls ×"+this._count(r.sites, "site"));
+      if (r.call) kinds.push("calls ×"+countNoun(r.sites, "site", "sites"));
       return "<div class='lb-conn'><span class='lb-mono lb-link' data-lb='file|"+r.j+"' role='button' tabindex='0'>"+
         esc(m.id.split("/").pop())+"</span><span class='lb-dim'>"+esc(m.id)+"</span>"+
         "<span class='lb-dim'>"+kinds.join(" · ")+"</span>"+
@@ -1327,7 +1448,13 @@ class LibraryView {
       "<div class='lb-chips'><span class='lb-badge' style='color:"+color+";border-color:"+color+"'>"+letter+"</span>" +
       "<span class='lb-sym'>"+esc(n.lang||"?")+"</span>" +
       (n.d>0?"<span class='lb-ok'>✓ wired</span>":"<span class='lb-red'>● unlinked</span>")+"</div>" +
-      '<div class="lb-sub" style="margin-top:8px">Static inbound edge present</div></div>' +
+      // the mark above follows n.d, the proven edges at EITHER end of this
+      // file, so a file that only points at others is still wired. The
+      // sentence speaks of inbound edges alone, so it follows inc, the files
+      // with a proven edge ENDING here; an include matched but never proven
+      // is in neither
+      '<div class="lb-sub" style="margin-top:8px">' +
+        (inc.length > 0 ? "Static inbound edge present" : "No static inbound edge") + "</div></div>" +
       "</div></div></div>";
     return h;
   }

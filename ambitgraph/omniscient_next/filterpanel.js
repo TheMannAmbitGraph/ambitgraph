@@ -17,7 +17,10 @@
                       view never snaps the layout.
         context()  -> 'whole' | 'graph'   (who is on screen)
         targets    -> {whole: WholeMap, graph: SingleGraph}
-     .close() */
+     .close()
+     .refresh()   re-reads the open panel's match count from the view, for
+                  a view whose own change (a new Graph mode or a new seed)
+                  changes what it counts */
 "use strict";
 
 class FilterPanel {
@@ -31,6 +34,12 @@ class FilterPanel {
   close() {
     this._panel.classList.remove("fp-open");
     this._btn.classList.remove("fp-active");
+  }
+  /* The open panel's count, asked of the view again: the panel refreshes it
+     on its own controls, and a caller refreshes it when the view changed
+     what it counts. A closed panel is left as it is; opening re-counts. */
+  refresh() {
+    if (this._panel.classList.contains("fp-open")) this._refreshCount();
   }
 
   _open() {
@@ -88,9 +97,12 @@ class FilterPanel {
     const s = t._filterStats();
     // escaped although this panel's own state writes them: the fragile shape
     // here was "these are internal values", which is a fact about today's
-    // callers and not about the sink
+    // callers and not about the sink. The noun agrees with the total ("1 of
+    // 1 file") and the verb with the count that matches ("1 of 3 files
+    // matches", "2 of 3 files match")
     this._count.innerHTML = "<b>" + escMarkup(s.match) + "</b> of "
-      + escMarkup(s.total) + " " + escMarkup(s.label) + " match";
+      + countNoun(s.total, escMarkup(s.one), escMarkup(s.label))
+      + (s.match === 1 ? " matches" : " match");
   }
 
   _buildWhole() {

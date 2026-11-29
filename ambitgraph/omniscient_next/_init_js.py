@@ -54,11 +54,12 @@ var hubs = data.nodes.map(function (n, i) { return [i, n]; })
   .sort(function (a, b) { return b[1].d - a[1].d; }).slice(0, 6);
 var rail = new SideRail(document.getElementById("sh-rail"), {
   items: [
-    { key: "whole", label: "Whole map", note: data.nodes.length + " files" },
+    { key: "whole", label: "Whole map",
+      note: countNoun(data.nodes.length, "file", "files") },
     { key: "graph", label: "Graph", note: "single node", open: true,
       children: hubs.map(function (p) {
         var i = p[0], n = p[1];
-        return { label: n.label, note: n.d + " links",
+        return { label: n.label, note: countNoun(n.d, "link", "links"),
                  color: wm.folderColors[n.f],
                  onClick: function () { sg.setSeed(i); switchView("graph"); }
         }; }) },
@@ -104,6 +105,9 @@ lb.onOpenGraph = openGraph;
 /* the Graph's file cards get the same second door the whole map's card has */
 sg.onOpenLibrary = function (id) { lb.openFile(id); switchView("library"); };
 sg.onOpenWhole = function (id) { switchView("whole"); wm.flyToFile(id); };
+/* a new Graph mode counts its neighbours another way and a new seed has
+   other neighbours, so after either the open Filter panel counts again */
+sg.onListChange = function () { fp.refresh(); };
 /* a diagram's file link opens that file's page; a file page's object entry
    opens its class's diagram, found by the identity the entry hands over */
 cd.onOpenLibrary = function (id) { lb.openFile(id); switchView("library"); };

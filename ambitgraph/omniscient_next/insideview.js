@@ -28,7 +28,12 @@
 
    PUBLIC SURFACE:
      new InsideView(data)
-     .render(node, nodeIndex, state) -> the pane's markup for one file */
+     .render(node, nodeIndex, state) -> the pane's markup for one file
+     .floorModel(node, nodeIndex) -> {nodes, edges, undrawn, stubs}, one
+       file's functions, the calls between them, the recorded in-file calls
+       no line stands for (with the calls to a name defined more than once),
+       and the calls that leave the file, for the whole map's function
+       floor */
 "use strict";
 
 class InsideView {
@@ -697,11 +702,19 @@ class InsideView {
    *   graded edges; a name the file defines more than once matches no node,
    *   and an attribute call `x.name()` matches only a method; a pin or the
    *   every-connection switch decides which beyond `local` are visible.
+   *   A shape's call to a name the file defines more than once is counted,
+   *   call site by call site, unless it is a bare call and `inside.by` or
+   *   `inside.untied` already records a call from that caller's name to
+   *   that name (the in-file count holds bare calls alone); a bare call and
+   *   a call written on an object are counted apart.
    * @param model: this file's built node model (object)
    * @param focus: the pinned node id, or null (string or null)
    * @param showAll: whether every connection is being drawn (bool)
-   * @return: {local, crossOnly, wallLines, visible, matched, totalWallPairs,
-   *   drawnWallPairs} (object)
+   * @return: {local, crossOnly, wallLines, visible, matched, sharedNameCalls,
+   *   sharedNameObjectCalls, totalWallPairs, drawnWallPairs} --
+   *   `sharedNameCalls` the bare call sites counted above and
+   *   `sharedNameObjectCalls` those written on an object, which no edge
+   *   stands for (object)
    */
   _edges(model, focus, showAll) {
     const node = model.node, byId = model.byId, byName = model.byName;
@@ -755,6 +768,18 @@ class InsideView {
     const METHOD_KINDS = new Set(["method", "getter", "setter"]);
     const callCanReach = (call, entry) => call.kind !== "attribute" ||
       (entry.kind === "fn" && METHOD_KINDS.has(entry.row.kind));
+    // every call the in-file count records, tied (`inside.by`) or tied to no
+    // definition (`inside.untied`), as "caller name>callee name": the count
+    // holds only bare calls, so a shape's bare call it holds is already
+    // spoken for and is not counted again below, while a call written on an
+    // object never is
+    const recordedNames = new Set();
+    (node.fns || []).forEach(row => {
+      if (!this._callable.has(row.kind) || !row.inside) return;
+      (row.inside.by || []).concat(row.inside.untied || [])
+        .forEach(pair => recordedNames.add(pair[0] + ">" + row.name));
+    });
+    let sharedNameCalls = 0, sharedNameObjectCalls = 0;
     (node.fns || []).forEach(row => {
       if (!this._callable.has(row.kind)) return;
       const shape = node.shapes && node.shapes[String(row.line)];
@@ -762,6 +787,19 @@ class InsideView {
       const sourceId = "fn:" + row.line;
       const seen = new Set();
       shape.calls.forEach(call => {
+        // a call to a name more than one definition here answers to ends on
+        // none of them; it is counted when it can reach one of them and,
+        // for a bare call, the in-file count does not already record it
+        // from this caller. A bare call resolves in this file's scope, so
+        // it reaches one of them; a call on an object is tied to this file
+        // by its name alone, so it is counted apart
+        const sharing = byName.get(call.name) || [];
+        // a bare call the in-file count already holds from this caller
+        const recorded = call.kind === "name" && recordedNames.has(row.name + ">" + call.name);
+        if (sharing.length > 1 && sharing.some(id => callCanReach(call, byId.get(id))) && !recorded) {
+          if (call.kind === "attribute") sharedNameObjectCalls++;
+          else sharedNameCalls++;
+        }
         const targetId = onlyIdFor(call.name);
         if (!targetId || targetId === sourceId || seen.has(call.name)) return;
         if (!callCanReach(call, byId.get(targetId))) return;
@@ -790,6 +828,7 @@ class InsideView {
     const wallVisible = (showAll || focus) ? wallLines.left.concat(wallLines.right)
       .filter(edge => showAll || edge.t === focus || edge.s === focus) : [];
     return { local, crossOnly, wallLines, visible: visible.concat(wallVisible), matched,
+      sharedNameCalls, sharedNameObjectCalls,
       totalWallPairs: inboundPairs.length + outboundPairs.length,
       drawnWallPairs: wallLines.left.length + wallLines.right.length };
   }
@@ -1480,10 +1519,92 @@ class InsideView {
     // "every connection" must mean every one, so that state names the pairs
     // the folder-port cap or an uncreditable grade kept off the canvas
     if (showAll && left > 0) {
-      line += " · " + left + " caller/callee pair" + (left === 1 ? "" : "s") +
-        " in this file's own data are not drawn here (folder-port cap, or " +
-        "no single function to credit)";
+      line += " · " + countNoun(left, "caller/callee pair", "caller/callee pairs") +
+        " in this file's own data " + (left === 1 ? "is" : "are") +
+        " not drawn here (folder-port cap, or no single function to credit)";
     }
     return '<div class="iv-footer">' + line + "</div>";
+  }
+
+  /* The whole map's floor model for one file: its functions and methods, the
+   * calls between two of them that this view draws inside the file, and the
+   * calls that leave the file for another one.
+   * Logic: builds the same node model `render` draws from and keeps its
+   *   function and method chips as the floor's nodes, each with whether the
+   *   scan traced the calls to it (a row held back for its name or kind, or
+   *   too short to trace, is not), the word this view's own badge gives a
+   *   row it did not trace, so the two views name one row's state alike,
+   *   and, for a definition whose name another row speaks for, that row's
+   *   line (`same_name_of`); then keeps, from the every-connection
+   *   edge set, each call between two of those nodes -- a call `inside.by`
+   *   recorded is scope-resolved and drawn solid, a call only a shape names
+   *   is matched by name and drawn dashed. Module-level code, classes and the
+   *   walls are not floor nodes, so a call to or from one of them is left
+   *   out. Then counts, in call sites, each call `inside.by` recorded that
+   *   no solid line stands for, by where it comes from: module-level code,
+   *   a name more than one definition here answers to (a lookup by name
+   *   cannot tell them apart, so `_edges` credits none of them), or a caller
+   *   with no box on the floor; and, as calls to a name more than one
+   *   definition here answers to, which end on no node, the bare calls a
+   *   function's shape writes to such a name (from `_edges`) with the calls
+   *   `inside.untied` holds, and apart from them the calls a shape writes
+   *   on an object to such a name. Last, one stub per call edge leaving the
+   *   file, from the same graded pairs the right wall draws: it starts at
+   *   the function credited with the whole call when that function is on
+   *   the floor, else at no node, and it is dashed where only attribute
+   *   calls name the callee.
+   * @param node: the file's own payload node (object)
+   * @param nodeIndex: this file's index into data.nodes (number)
+   * @return: {nodes: [{id, name, line, kind, traced, untracedWord,
+   *   sameNameOf}], edges: [{s, t, dashed}], undrawn: {module, sameName,
+   *   noBox, toSameName, toSameNameOnObject}, stubs: [{fileIdx, file, sites,
+   *   s, dashed}]} -- `toSameName` the calls to a name defined more than
+   *   once, `toSameNameOnObject` those written on an object; `s` and `t` are
+   *   node ids, `s` null on a stub no one function is credited with;
+   *   `dashed` true for a call matched by name only; `untracedWord` the
+   *   badge's word for an untraced row ("too short", "not traced" or
+   *   "ambiguous"), or null; `sameNameOf` the line of the row that speaks
+   *   for the name, or null; `undrawn` the recorded in-file call sites with no solid line, by
+   *   where they come from; `file` the callee file's id (object)
+   */
+  floorModel(node, nodeIndex) {
+    const model = this._buildModel(node, nodeIndex, "shapes" in node, "objects" in node);
+    const nodes = model.order.map(id => model.byId.get(id))
+      .filter(entry => entry.kind === "fn")
+      .map(entry => {
+        const traced = !entry.row.untraced && !entry.row.short_name_min;
+        return { id: entry.id, name: entry.name, line: entry.row.line,
+          kind: entry.row.kind, traced,
+          untracedWord: traced ? null : this._fnBadge(entry.row),
+          sameNameOf: entry.row.same_name_of || null };
+      });
+    const onFloor = new Set(nodes.map(entry => entry.id));
+    const edgeSet = this._edges(model, null, true);
+    // a "builds" edge ends on a class card, so only "named" crosses to the floor
+    const resolved = edgeSet.local.filter(edge => edge.kind === "call")
+      .map(edge => ({ s: edge.s, t: edge.t, dashed: false }));
+    const matched = edgeSet.crossOnly.filter(edge => edge.kind === "named")
+      .map(edge => ({ s: edge.s, t: edge.t, dashed: true }));
+    const edges = resolved.concat(matched)
+      .filter(edge => onFloor.has(edge.s) && onFloor.has(edge.t));
+    const undrawn = { module: 0, sameName: 0, noBox: 0, toSameName: edgeSet.sharedNameCalls,
+      toSameNameOnObject: edgeSet.sharedNameObjectCalls };
+    (node.fns || []).forEach(row => {
+      if (!this._callable.has(row.kind) || !row.inside) return;
+      // the in-file count's calls under a name no one definition answers to
+      (row.inside.untied || []).forEach(pair => { undrawn.toSameName += pair[1]; });
+      (row.inside.by || []).forEach(pair => {
+        const callerName = pair[0], uses = pair[1];
+        // every node the caller's name answers to; one floor node is a drawn line
+        const ids = model.byName.get(callerName) || [];
+        if (callerName === "<module>") undrawn.module += uses;
+        else if (ids.length > 1) undrawn.sameName += uses;
+        else if (!ids.length || !onFloor.has(ids[0])) undrawn.noBox += uses;
+      });
+    });
+    const stubs = this._outboundPairs(model).map(pair => ({
+      fileIdx: pair.fileIdx, file: this.data.nodes[pair.fileIdx].id, sites: pair.sites,
+      s: onFloor.has(pair.sourceId) ? pair.sourceId : null, dashed: pair.grade === "m" }));
+    return { nodes, edges, undrawn, stubs };
   }
 }

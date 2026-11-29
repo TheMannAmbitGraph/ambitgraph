@@ -81,12 +81,30 @@ def _folder_of(path):
     return path.rsplit("/", 1)[0] if "/" in path else ""   # the part before the last "/"
 
 
+def count_word(count, one, many):
+    """Return the word that agrees with a count: `one` for exactly one, `many` otherwise.
+
+    Logic: every sentence the map page's payload builder writes in Python
+    chooses a noun's or a verb's number here, so a count of one reads "1 file
+    imports" and every other count, zero included, keeps its plural ("0
+    files", "2 files import"). The page's scripts have their own one helper,
+    escape.js's countNoun.
+
+    @param count: the number the word agrees with (int)
+    @param one: the word for a count of exactly one, e.g. "file" or "is" (str)
+    @param many: the word for every other count, e.g. "files" or "are" (str)
+    @return: one of the two words (str)
+    """
+    return one if count == 1 else many
+
+
 def graph_sentence(inbound_files, outbound_files):
     """Return a sentence stating what the graph already knows about this file.
     Logic: states each direction in words rather than a bare count, and keeps
     the two directions separate, since a file nothing imports (a possible
     entry point, or a leftover) and a file that imports nothing (a leaf) are
-    different facts.
+    different facts. The inbound count is the subject of its verb, so one
+    file "imports or calls" this one and two files "import or call" it.
 
     @param inbound_files: how many distinct files import or call this one,
            not a row/edge count (int)
@@ -100,19 +118,28 @@ def graph_sentence(inbound_files, outbound_files):
         @param count: the number of files to phrase (int)
         @return: "1 file" when count is 1, otherwise "N files" (str)
         """
-        return "1 file" if count == 1 else "%d files" % count
+        return "%d %s" % (count, count_word(count, "file", "files"))
+
+    def importers(count):
+        """Return the sentence's subject and verb, "1 file imports or calls" or "N files import or call".
+
+        @param count: how many distinct files import or call this one (int)
+        @return: the counted files and the verb that agrees with them (str)
+        """
+        return "%s %s" % (files_phrase(count),
+                          count_word(count, "imports or calls", "import or call"))
 
     if not inbound_files and not outbound_files:
         return ("Nothing in this map imports or calls this file, and it "
                 "reaches nothing.")
     if not outbound_files:
-        return ("%s import or call this one; it reaches nothing."
-                % files_phrase(inbound_files))
+        return ("%s this one; it reaches nothing."
+                % importers(inbound_files))
     if not inbound_files:
         return ("Nothing in this map imports or calls this file; it reaches "
                 "%s." % files_phrase(outbound_files))
-    return "%s import or call this one; it reaches %s." % (
-        files_phrase(inbound_files), files_phrase(outbound_files))
+    return "%s this one; it reaches %s." % (
+        importers(inbound_files), files_phrase(outbound_files))
 
 
 def neighbourhood_docs(uid, enumerated_paths):

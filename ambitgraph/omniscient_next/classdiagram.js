@@ -36,7 +36,10 @@
      drawing draws the nearest ring and counts the rest.
 
    ONE CARD. Every box is ObjectCard's capped card, sized by
-   ObjectCard.measure and drawn by ObjectCard.draw with this view's
+   ObjectCard.measure with the delta option -- so a subclass's box
+   also says what it inherits, overrides, adds and declines, and a
+   box whose chain reaches outside the scanned code names the base
+   it reaches -- and drawn by ObjectCard.draw with this view's
    classes and attributes handed in. This module draws only the
    arrows, their labels, the ring around the centred class, each
    box's file link and the counts. Text widths come from graph.js's
@@ -93,7 +96,7 @@ class ClassDiagram {
     this._render(false);
   }
 
-  /* Draw one class's diagram, found by the identity the scan gave it.
+  /* Draw one class's diagram, or one inferred record's page, found by the identity the scan gave it.
    * @param fileId: the file's uid, the row's `unit` (string)
    * @param defLine: the line the class is defined on (number)
    * @param name: the class's name (string)
@@ -102,7 +105,8 @@ class ClassDiagram {
    */
   openClass(fileId, defLine, name) {
     // an entry's key: file, definition line, name
-    const entry = this._byKey.get(fileId + ":" + Number(defLine) + ":" + name);
+    const key = fileId + ":" + Number(defLine) + ":" + name;
+    const entry = this._byKey.get(key) || this._recordsByKey.get(key);
     if (!entry) return false;
     this._open(entry);
     return true;
@@ -123,6 +127,9 @@ class ClassDiagram {
   _buildIndex() {
     this._entries = [];
     this._byKey = new Map();
+    // the inferred records, listed apart from the classes and found by the same kind of key
+    this._records = [];
+    this._recordsByKey = new Map();
     const rowsNamed = new Map();    // file + name -> how many object rows answer to it
     const entriesNamed = new Map(); // file + name -> the listed entries answering to it
     this.data.nodes.forEach(node => {
@@ -133,8 +140,15 @@ class ClassDiagram {
         // file and name joined by a character neither can hold
         const nameKey = unit + "\u0000" + row.name;
         rowsNamed.set(nameKey, (rowsNamed.get(nameKey) || 0) + 1);
-        // a record is a shape read off how code builds it, not a class: never a box
-        if (row.kind === "record") return;
+        // a record is a shape read off how code builds it, not a class: listed under
+        // its own head and opened on its own page, never among the classes or their counts
+        if (row.kind === "record") {
+          const record = { index: this._records.length, node, row, unit, record: true,
+            key: unit + ":" + row.def_line + ":" + row.name };
+          this._records.push(record);
+          this._recordsByKey.set(record.key, record);
+          return;
+        }
         // namedBy: the fields elsewhere naming this row's class where the
         // name could not be placed, so no arrow reaches it
         const entry = { index: this._entries.length, node, row, unit, measured,
@@ -191,23 +205,67 @@ class ClassDiagram {
     });
   }
 
-  /* The folders the listed rows sit in, as a tree built from each row's unit.
-   * @return: the root folder, {path, subs: Map(name -> folder), entries} (object)
+  /* The options every box's card is measured with: the delta, which
+   * ObjectCard draws only for a row its hasDelta accepts, and the bases
+   * outside the scanned code up the entry's chain, which a cut chain's
+   * sentence names.
+   * @param entry: a listed entry (object)
+   * @return: {delta: true, outside} for ObjectCard.measure (object)
+   */
+  _cardOptions(entry) {
+    return { delta: true, outside: this._outsideAbove(entry) };
+  }
+
+  /* The bases outside the scanned code on an entry and on every class above it.
+   * Logic: the entry's own unresolved bases first, then each placed base's,
+   *   walking up the chain the scan resolved, every class visited once; a
+   *   base that could not be placed is not followed, so a chain cut above it
+   *   is said without a name.
+   * @param entry: a listed entry (object)
+   * @return: [{name, via}], via null for the entry's own bases and otherwise
+   *   the name of the class the base is on (array)
+   */
+  _outsideAbove(entry) {
+    const found = [], seen = new Set([entry]);
+    // the entry's own bases outside the scanned code, each with no class it is a base of
+    (entry.row.bases_unresolved || []).forEach(name => found.push({ name, via: null }));
+    /* Collect each placed base's outside bases, then those of the bases above it, each class once.
+     * @param bases: the placed base entries to visit (array)
+     * @return: nothing; appends {name, via} records to `found`
+     */
+    const climb = bases => bases.forEach(base => {
+      if (seen.has(base)) return;
+      seen.add(base);
+      // this base's outside bases, each recorded as a base of this base's class
+      (base.row.bases_unresolved || []).forEach(name => found.push({ name, via: base.row.name }));
+      climb(base.bases);
+    });
+    climb(entry.bases);
+    return found;
+  }
+
+  /* The folders the listed classes and records sit in, as a tree built from each one's unit.
+   * @return: the root folder, {path, subs: Map(name -> folder), entries, records} (object)
    */
   _folders() {
-    const root = { path: "", subs: new Map(), entries: [] };
-    this._entries.forEach(entry => {
+    const root = { path: "", subs: new Map(), entries: [], records: [] };
+    /* The folder a file sits in, every folder on the way down made the first time it is passed.
+     * @param unit: the file's uid (string)
+     * @return: the file's folder (object)
+     */
+    const folderOf = unit => {
       let folder = root;
-      // every folder on the way down to the file, made the first time it is passed
-      entry.unit.split("/").slice(0, -1).forEach(part => {
+      unit.split("/").slice(0, -1).forEach(part => {
         if (!folder.subs.has(part)) {
           folder.subs.set(part, { path: folder.path ? folder.path + "/" + part : part,
-            subs: new Map(), entries: [] });
+            subs: new Map(), entries: [], records: [] });
         }
         folder = folder.subs.get(part);
       });
-      folder.entries.push(entry);
-    });
+      return folder;
+    };
+    this._entries.forEach(entry => folderOf(entry.unit).entries.push(entry));
+    this._records.forEach(record => folderOf(record.unit).records.push(record));
     return root;
   }
 
@@ -217,8 +275,9 @@ class ClassDiagram {
    *   down the chain; subfolders sort by name. Own classes split into related (most
    *   first, then name, file, line), none, named but not placed, and not measured.
    * @param folder: a folder from _folders (object)
-   * @return: {path, label, count, folders, related, quiet, named, unresolved},
-   *   count being every class beneath it (object)
+   * @return: {path, label, count, recordCount, folders, related, quiet, named, unresolved,
+   *   records}, count being every class beneath it, never a record, and recordCount every
+   *   record beneath it (object)
    */
   _settle(folder) {
     // codepoint order, so the index reads alike in every browser locale
@@ -227,7 +286,7 @@ class ClassDiagram {
       byText(first.unit, second.unit) || first.row.def_line - second.row.def_line;
     const folders = [...folder.subs].map(([name, sub]) => {
       let label = name;
-      while (!sub.entries.length && sub.subs.size === 1) {
+      while (!sub.entries.length && !sub.records.length && sub.subs.size === 1) {
         // the one subfolder's own name and folder, from the map's one entry
         const [[next, only]] = sub.subs;
         label += "/" + next;
@@ -240,11 +299,14 @@ class ClassDiagram {
       path: folder.path, label: "", folders,
       // its own files' classes and every class in its subfolders
       count: folder.entries.length + folders.reduce((sum, sub) => sum + sub.count, 0),
+      // its own files' records and every record in its subfolders, counted apart from the classes
+      recordCount: folder.records.length + folders.reduce((sum, sub) => sum + sub.recordCount, 0),
       related: measured.filter(entry => entry.total)
         .sort((first, second) => second.total - first.total || byName(first, second)),
       quiet: measured.filter(entry => this._quiet(entry)).sort(byName),
       named: measured.filter(entry => !entry.total && entry.namedBy.length).sort(byName),
-      unresolved: folder.entries.filter(entry => !entry.measured).sort(byName) };
+      unresolved: folder.entries.filter(entry => !entry.measured).sort(byName),
+      records: [...folder.records].sort(byName) };
   }
 
   /* Whether the scan measured an entry's relations and found none at all:
@@ -296,10 +358,13 @@ class ClassDiagram {
       this._render(true);
     }
     else if (act === "cdopen") this._open(this._entries[Number(arg)]);
+    else if (act === "cdrecord") this._open(this._records[Number(arg)]);
     else if (act === "cdlib") {
       const entry = this._entries[Number(arg)];
       if (entry && typeof this.onOpenLibrary === "function") this.onOpenLibrary(entry.node.id);
     }
+    // a record's construction site: its file's Library page, the file named by its uid
+    else if (act === "cdsite" && typeof this.onOpenLibrary === "function") this.onOpenLibrary(arg);
   }
 
   /* Centre the diagram on one entry.
@@ -320,7 +385,9 @@ class ClassDiagram {
   _render(keepPlace) {
     const before = keepPlace ? this.container.querySelector(".cd-wrap") : null;
     const top = before ? before.scrollTop : 0;
-    this.container.innerHTML = this._focus ? this._classPage(this._focus) : this._indexPage();
+    // the centred record's own page, the centred class's diagram, or the index
+    this.container.innerHTML = !this._focus ? this._indexPage() :
+      this._focus.record ? this._recordPage(this._focus) : this._classPage(this._focus);
     const after = before ? this.container.querySelector(".cd-wrap") : null;
     if (after) after.scrollTop = top;
   }
@@ -333,8 +400,13 @@ class ClassDiagram {
    */
   _indexPage() {
     const esc = escMarkup;
+    // an absence over Python files the scan could not read is stated for the files it read only
+    const unread = this._unreadPython();
+    // the heading counts what the scan recorded; with nothing recorded and files unread, it says where it looked
+    const heading = this._entries.length || !unread ? this._kindCounts(this._entries) :
+      "No classes in the files the scan read";
     let markup = '<div class="cd-wrap"><div class="cd-crumb">Design</div>' +
-      '<div class="cd-h1">' + esc(this._kindCounts(this._entries)) + "</div>" +
+      '<div class="cd-h1">' + esc(heading) + "</div>" +
       '<div class="cd-sub">The codebase\'s folders, each opening into the classes of its own ' +
       "files. A class opens into its design, drawn the way the design books draw a class: " +
       "what it is built on above it, what is built on it below, the classes its fields hold " +
@@ -342,8 +414,8 @@ class ClassDiagram {
       "classes with the most relations the scan resolved come first.</div>";
     const quiet = this._entries.filter(entry => this._quiet(entry)).length;
     if (quiet) {
-      markup += '<div class="cd-note">' + quiet + " have no recorded inheritance or holds with " +
-        "another scanned class — measured by the scan, not assumed.</div>";
+      markup += '<div class="cd-note">' + quiet + (quiet === 1 ? " has " : " have ") +
+        esc(this._noTieWords()) + "</div>";
     }
     // the classes whose relations were not measured, counted per language
     const unresolved = new Map();
@@ -353,20 +425,67 @@ class ClassDiagram {
       unresolved.set(words, (unresolved.get(words) || 0) + 1);
     });
     unresolved.forEach((count, words) => {
-      markup += '<div class="cd-note">' + count + " " + esc(words) + " classes are not counted " +
-        "among them: their inheritance is not resolved yet.</div>";
+      markup += '<div class="cd-note">' + count + " " + esc(words) + (count === 1 ?
+        " class is not counted among them: its inheritance is not resolved yet." :
+        " classes are not counted among them: their inheritance is not resolved yet.") + "</div>";
     });
     if (!this._entries.length) {
-      markup += '<div class="cd-sub">The scan recorded no class, interface or type in this ' +
-        "codebase.</div>";
+      markup += '<div class="cd-sub">' + (unread ?
+        "The scan recorded no class, interface or type in the files it read: " +
+          unread("any classes") + "." :
+        "The scan recorded no class, interface or type in this codebase.") + "</div>";
+    }
+    // records are read off Python's syntax alone, so their absence means two different things;
+    // "none" is said only by a run that states the rule it admits records by, since a run
+    // without it never measured which shapes are records
+    if (!this.data.nodes.some(node => node.lang === "py")) {
+      markup += '<div class="cd-note">Records are inferred for Python only, and this codebase has ' +
+        "no Python file.</div>";
+    } else if (!this._records.length && this.data.record_admission) {
+      markup += '<div class="cd-note">' + (unread ?
+        "No inferred records in the Python files the scan read: " + unread("records") + "." :
+        "No inferred records: no dictionary shape here is built and read widely enough for the " +
+          "scan to admit it as one.") + "</div>";
     }
     return markup + this._level(this._tree) + "</div>";
   }
 
+  /* The words saying how many Python files the scan could not read, or null
+   * when it read every one (or the run does not say), so an index sentence
+   * stating an absence can say what it could not have seen.
+   * @return: a function of the noun for what is unknown, e.g. "records",
+   *   giving "2 Python files could not be read, so records in them are not
+   *   known"; or null (function or null)
+   */
+  _unreadPython() {
+    const count = this.data.unread_python_files;
+    if (typeof count !== "number" || count < 1) return null;
+    // the count with its noun, and the pronoun that refers back to those files
+    const files = count + (count === 1 ? " Python file" : " Python files");
+    const them = count === 1 ? "it" : "them";
+    return unknown => files + " could not be read, so " + unknown + " in " + them + " are not known";
+  }
+
+  /* The words after "has" saying a class has no tie the scan recorded with
+   * another class, the same on the index and on the class's own page.
+   * Logic: where the scan read every Python file the absence is measured and
+   *   says so; where it could not read some, a tie through them is not known,
+   *   so the words state the absence for the files the scan read and say how
+   *   many it could not, never that the absence was measured.
+   * @return: the words, plain text, e.g. "no recorded inheritance or holds
+   *   with another scanned class — measured by the scan, not assumed." (string)
+   */
+  _noTieWords() {
+    const unread = this._unreadPython();
+    return "no recorded inheritance or holds with another " + (unread ?
+      "class in the files the scan read: " + unread("any ties to classes") + "." :
+      "scanned class — measured by the scan, not assumed.");
+  }
+
   /* One level of the tree: its subfolders, each opened where the reader
    * opened it, then its own files' classes -- the related, ranked; then the
-   * measured none, the named but not placed, and the unresolved, each under
-   * its own head, said once.
+   * measured none, the named but not placed, the unresolved, and the inferred
+   * records, each under its own head, said once.
    * @param folder: a settled folder, from _settle (object)
    * @return: the level's markup (string)
    */
@@ -387,21 +506,133 @@ class ClassDiagram {
       markup += '<div class="cd-sec">Not resolved yet · ' + folder.unresolved.length + "</div>" +
         this._table(folder.unresolved, folder.path, false);
     }
+    if (folder.records.length) {
+      markup += '<div class="cd-sec">Inferred records · ' + folder.records.length + "</div>" +
+        this._recordTable(folder.records, folder.path);
+    }
     return markup;
+  }
+
+  /* A table of one level's inferred records, each row opening the record's own page.
+   * Logic: the table carries its own class beside the shared one, so the
+   *   stylesheet gives its fourth cell, the counts phrase, room to read on one
+   *   line, while its kind, name and file line up under the ranked table's.
+   * @param records: the records, already in order (array)
+   * @param dir: the level's folder path, "" at the root (string)
+   * @return: the table's markup (string)
+   */
+  _recordTable(records, dir) {
+    const esc = escMarkup;
+    return '<table class="cd-t cd-records"><tbody>' + records.map(record => {
+      const row = record.row;
+      // the file's own name, the folder being the level the row sits in
+      const file = record.unit.slice(record.unit.lastIndexOf("/") + 1);
+      return '<tr class="cd-row" data-lb="cdrecord|' + record.index + '" data-cd-dir="' + esc(dir) +
+        '" role="button" tabindex="0"><td class="cd-kind">record</td><td class="cd-name">' +
+        esc(row.name) + '</td><td class="cd-path">' + esc(file) + " · line " + esc(row.def_line) +
+        '</td><td class="cd-path">' + esc(ObjectCard.recordCounts(row)) + "</td></tr>";
+    }).join("") + "</tbody></table>";
+  }
+
+  /* One inferred record's page: its heading, the dashed card centred, the places
+   * that build it, the rule that admitted it, and why no arrow is drawn.
+   * Logic: the card is ObjectCard's own record card, full, so every field is
+   *   listed; the rule is said in plain words from the run's own numbers
+   *   (_admissionWords), or a sentence saying the run gives none; no relation
+   *   of a record is measured, so nothing else is drawn.
+   * @param record: the centred record (object)
+   * @return: the pane's markup (string)
+   */
+  _recordPage(record) {
+    const esc = escMarkup, row = record.row;
+    const card = ObjectCard.measure(row, this.cardWidth, false);
+    const width = card.w + 20, height = card.h + 20;
+    const built = row.constructed_at || [];
+    // a file's own name, the part of its uid after the last folder
+    const fileName = unit => unit.slice(unit.lastIndexOf("/") + 1);
+    // per file name, the distinct files the sites carrying that name are in
+    const unitsNamed = new Map();
+    built.forEach(site => unitsNamed.set(fileName(site.unit),
+      (unitsNamed.get(fileName(site.unit)) || new Set()).add(site.unit)));
+    // each place that builds the shape, a link opening its file, named by its whole path
+    // where another site's file shares its name, so the two never read alike
+    const sites = built.map(site => '<span class="cd-link cd-site" data-lb="cdsite|' +
+      esc(site.unit) + '" role="link" tabindex="0">' +
+      esc(unitsNamed.get(fileName(site.unit)).size > 1 ? site.unit : fileName(site.unit)) +
+      " · line " + esc(site.line) + "</span>").join(", ");
+    // where the row records no building place, the page says so rather than an empty "built at"
+    const builtAt = built.length ? " · built at " + sites : " · the places that build it are not recorded";
+    // the run's rule in plain words, one note per sentence
+    const rule = this._admissionWords(this.data.record_admission)
+      .map(sentence => '<div class="cd-note">' + esc(sentence) + "</div>").join("");
+    return '<div class="cd-wrap"><div class="cd-crumb"><span class="cd-link" data-lb="cdhome|" ' +
+      'role="button" tabindex="0">Design</span> › ' + esc(row.name) + "</div>" +
+      '<div class="cd-h1"><span class="cd-kind">record</span><span class="cd-mono">' + esc(row.name) +
+      "</span></div>" +
+      '<div class="cd-sub"><span class="cd-mono">' + esc(record.unit) + "</span> · line " +
+      esc(row.def_line) + builtAt + "</div>" +
+      '<div class="cd-canvas-wrap"><svg class="cd-canvas" width="' + width + '" height="' + height +
+      '" viewBox="0 0 ' + width + " " + height + '">' +
+      ObjectCard.draw(card, { x: 10, y: 10, cls: "cd-box cd-focus", attrs: { "data-cd-key": record.key } }) +
+      "</svg></div>" +
+      rule +
+      '<div class="cd-note">No arrows: the scan does not measure which classes or functions pass ' +
+      "this record.</div>" +
+      '<div class="cd-legend"><span>dashed: a shape the code builds and reads without declaring a ' +
+      "class — inferred, never declared</span></div></div>";
+  }
+
+  /* The sentences a record's page states the run's admission rule in.
+   * Logic: the rule is said in plain words filled from the numbers the run
+   *   carries beside its rule (record_admission.thresholds), with the upper
+   *   bound on its reader count; the rule's own text names its counts by the
+   *   data's field names and operators, which a stranger cannot read, so it is
+   *   never printed. A run carrying the rule without all five numbers is said
+   *   to give none, and a run with no rule is said to state none.
+   * @param admission: the run's record_admission, or undefined (object)
+   * @return: the sentences, plain text, unescaped (array of string)
+   */
+  _admissionWords(admission) {
+    if (!admission || typeof admission.rule !== "string") {
+      return ["The rule that admitted this shape is not stated in this run."];
+    }
+    const numbers = admission.thresholds || {};
+    // each number the sentences need, all present as whole numbers or none used
+    const names = ["min_keys", "min_reads", "keys_for_a_read", "min_builds", "read_widely"];
+    if (!names.every(name => Number.isInteger(numbers[name]))) {
+      return ["This run does not give the numbers of the rule that admitted this shape."];
+    }
+    // "at least N" with its noun, plural unless N is one
+    const atLeast = (number, one, many) => "at least " + countNoun(number, one, many);
+    return [
+      "Admitted by the run's own rule: a dictionary literal whose every key is a plain string, with " +
+        atLeast(numbers.min_keys, "key", "keys") + ", read by " +
+        atLeast(numbers.min_reads, "distinct function", "distinct functions") + " that each read at least " +
+        numbers.keys_for_a_read + " of its keys, and either built in " +
+        atLeast(numbers.min_builds, "place", "places") + " or read by " +
+        atLeast(numbers.read_widely, "such function", "such functions") + ".",
+      "The count of functions reading it is an upper bound: without type inference, two shapes that " +
+        "share " + numbers.keys_for_a_read + (numbers.keys_for_a_read === 1 ? " key" : " keys") +
+        " can each collect the other's readers."];
   }
 
   /* One folder's head: the Library's fold idiom, a control that opens and
    * folds the folder, naming it and how many classes sit beneath it.
+   * Logic: a folder with no record beneath it shows its class count alone; one
+   *   with records beneath it says both counts in words, so a folder listing
+   *   only records never shows a lone 0 that reads as empty.
    * @param folder: a settled folder, from _settle (object)
    * @return: the head's markup (string)
    */
   _foldHead(folder) {
     const esc = escMarkup, open = this._unfolded.has(folder.path);
+    const count = folder.recordCount ? countNoun(folder.count, "class", "classes") + " · " +
+      countNoun(folder.recordCount, "record", "records") : String(folder.count);
     return '<div class="cd-fold" data-lb="cdfold|' + esc(folder.path) + '" data-cd-dir="' +
       esc(folder.path) + '" data-cd-count="' + folder.count + '" role="button" tabindex="0" ' +
       'aria-expanded="' + open + '"><span class="cd-fold-mark">' + (open ? "▾" : "▸") +
       '</span><span class="cd-dir">' + esc(folder.label) + '</span><span class="cd-count">' +
-      folder.count + "</span></div>";
+      count + "</span></div>";
   }
 
   /* A table of one level's classes, each row opening its diagram.
@@ -460,7 +691,13 @@ class ClassDiagram {
   /* ---- one class's page ---- */
 
   /* One class's page: its heading, the sentence its relations earn, the
-   * drawing, what could not be placed, and the key to the arrows.
+   * drawing, what could not be placed, and the key to what the drawing draws.
+   * Logic: the key's arrow lines are drawn only under a drawing that has an
+   *   arrow, and its line about a subclass's rows only where a drawn box
+   *   carries them -- tested by ObjectCard's own hasDelta, so a box whose base
+   *   could not be placed, and so draws no arrow, still has its rows
+   *   explained; the line saying what a box and its file name open joins
+   *   either.
    * @param focus: the centred entry (object)
    * @return: the pane's markup (string)
    */
@@ -479,9 +716,17 @@ class ClassDiagram {
       '<div class="cd-canvas-wrap">' + this._draw(neighbourhood, layout) + "</div>" +
       this._unplacedNotes(focus, neighbourhood);
     // the key to the arrows, only under a drawing that has one
-    if (layout.edges.length) {
-      markup += '<div class="cd-legend"><span>▷ hollow triangle: built on, pointing at the base</span>' +
-        "<span>→ arrow: a field holds that class, labelled with the field and 1 (one) or * (many)</span>" +
+    const arrows = layout.edges.length ? "<span>▷ hollow triangle: built on, pointing at the base</span>" +
+      "<span>→ arrow: a field holds that class, labelled with the field and 1 (one) or * (many)</span>" : "";
+    // the key to a subclass's rows, only where a drawn box carries them; an override's base is
+    // the first scanned one declaring the member, which a base outside the scan may precede
+    const delta = layout.boxes.some(box => ObjectCard.hasDelta(box.entry.row)) ?
+      "<span>under a subclass's members — inherits: kept from its bases unchanged; overrides: " +
+      "redefined, each with the first scanned base that declares it; adds: on no base; " +
+      "declines: redefined only to raise NotImplementedError or to return an empty value where " +
+      "its base computed one, and a declined member is listed once, under declines</span>" : "";
+    if (arrows || delta) {
+      markup += '<div class="cd-legend">' + arrows + delta +
         "<span>a box opens its own design; the file name above it opens its Library page</span></div>";
     }
     return markup + "</div>";
@@ -506,17 +751,14 @@ class ClassDiagram {
     }
     if (!focus.total && focus.namedBy.length) return "";
     if (!focus.total) {
-      return '<div class="cd-note">' + esc("This " + (row.kind || "object") + " has no recorded " +
-        "inheritance or holds with another scanned class — measured by the scan, not " +
-        "assumed.") + "</div>";
+      return '<div class="cd-note">' + esc("This " + (row.kind || "object") + " has " +
+        this._noTieWords()) + "</div>";
     }
-    // a count with its noun, plural unless it is one
-    const count = (number, one, many) => number + " " + (number === 1 ? one : many);
     return '<div class="cd-note">' + esc([
-      count((row.bases_resolved || []).length, "base", "bases"),
-      count((row.subclasses || []).length, "subclass", "subclasses"),
-      "holds " + count((row.holds || []).length, "class", "classes"),
-      "held by " + count(focus.heldBy.length, "class", "classes")].join(" · ")) +
+      countNoun((row.bases_resolved || []).length, "base", "bases"),
+      countNoun((row.subclasses || []).length, "subclass", "subclasses"),
+      "holds " + countNoun((row.holds || []).length, "class", "classes"),
+      "held by " + countNoun(focus.heldBy.length, "class", "classes")].join(" · ")) +
       " — each as the scan resolved it.</div>";
   }
 
@@ -553,9 +795,11 @@ class ClassDiagram {
    * @return: the note's markup (string)
    */
   _holdsNote(far) {
-    // how many rows answer to the name is why no arrow was drawn
+    // how many rows answer to the name is why no arrow was drawn; a count of
+    // one is a lone record, which answers to the name and is not a class
     const why = far.answering
-      ? far.answering + " object rows in " + far.unit + " answer to that name"
+      ? countNoun(far.answering, "object row", "object rows") + " in " + far.unit +
+        (far.answering === 1 ? " answers" : " answer") + " to that name"
       : "no object row in " + far.unit + " answers to that name";
     return '<div class="cd-note">' + escMarkup(far.holder.row.name + "'s field " + far.field +
       " holds " + far.name + ", which could not be placed: " + why + ", so no arrow is drawn.") +
@@ -627,7 +871,7 @@ class ClassDiagram {
     // 4) the side columns. Each arrow on the class's left or right edge needs
     // its own pin and room for its label beside it, so a side takes no more
     // arrows than the class's height holds at one per 14 units
-    const focusHeight = ObjectCard.measure(focus.row, this.cardWidth, true).h;
+    const focusHeight = ObjectCard.measure(focus.row, this.cardWidth, true, this._cardOptions(focus)).h;
     const capacity = Math.max(1, Math.floor((focusHeight - 8) / 14));
     // a relative the rows cut stands on a side only where its inheritance
     // arrow meets the class itself: a direct subclass, or a direct base no
@@ -728,9 +972,14 @@ class ClassDiagram {
     const SIDE_LANE = 8, OUTER = 18;
     // PIN_GAP: the widest spacing of the pins on a box's top or bottom edge
     const PIN_GAP = 36;
+    /* Build one box for a listed entry, its card measured and its position unset.
+     * @param entry: a listed entry (object)
+     * @param side: "left" or "right" for a side-column box, "" otherwise (string)
+     * @return: the box, {entry, side, card, w, h, x, y, row} (object)
+     */
     const makeBox = (entry, side) => {
-      // the capped card, sized here once and drawn by ObjectCard where this layout puts it
-      const card = ObjectCard.measure(entry.row, this.cardWidth, true);
+      // the capped card with its delta, sized here once and drawn by ObjectCard where this layout puts it
+      const card = ObjectCard.measure(entry.row, this.cardWidth, true, this._cardOptions(entry));
       return { entry, side, card, w: card.w, h: card.h, x: 0, y: 0, row: -1 };
     };
 

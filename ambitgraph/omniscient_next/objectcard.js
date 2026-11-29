@@ -29,9 +29,17 @@
        object is made of (unescaped)
      ObjectCard.render(objRow)    -> the object's card, every field, value
        and method listed, as one standalone <svg> sized to it
-     ObjectCard.measure(objRow, width, capped) -> the card sized at that
-       width, {w, h} readable; capped lists the first eight fields or
-       values and counts the methods
+     ObjectCard.measure(objRow, width, capped, options) -> the card sized
+       at that width, {w, h} readable; capped lists the first eight fields
+       or values and counts the methods; options.delta draws a subclass's
+       dispositions (what it inherits, overrides, adds and declines) in
+       place of its inherited line, and options.outside names the bases
+       outside the scanned code up its chain
+     ObjectCard.hasDelta(objRow)  -> whether options.delta draws that
+       row's dispositions, so a page keys what explains them on the
+       same test the card draws them by
+     ObjectCard.recordCounts(objRow) -> how often a record is built and
+       read, the phrase its card's badge prints, for a page listing it
      ObjectCard.memberless(defRow, read, width) -> the card of a definition
        with no object row, saying why it lists no members
      ObjectCard.draw(card, at)    -> a sized card's <g> at {x, y}, with
@@ -52,11 +60,6 @@ const ObjectCard = (() => {
   const LINE_VALUES = 8, LINE_FIELDS = 6;
   // how many fields or values a capped card lists before it counts the rest
   const CARD_CAP = 8;
-
-  /* A count with its noun, singular exactly when the count is one. */
-  function count(number, noun) {
-    return number + " " + noun + (number === 1 ? "" : "s");
-  }
 
   /* The object row the scan recorded for one definition of a file, or null.
    * Logic: matched by the definition's name AND its line, so a same-named
@@ -102,11 +105,11 @@ const ObjectCard = (() => {
       // the first names, each optional one marked as TypeScript writes it
       const names = fields.slice(0, LINE_FIELDS).map(field => field.name + (field.optional ? "?" : ""));
       const extra = fields.length - LINE_FIELDS;
-      parts.push(count(fields.length, "field") + ": " + names.join(", ") +
+      parts.push(countNoun(fields.length, "field", "fields") + ": " + names.join(", ") +
         (extra > 0 ? ", +" + extra + " more" : ""));
     }
     const methods = objRow.methods || [];
-    if (methods.length) parts.push(count(methods.length, "method"));
+    if (methods.length) parts.push(countNoun(methods.length, "method", "methods"));
     return parts.length ? parts.join(" · ") : "declares no fields or methods";
   }
 
@@ -166,11 +169,15 @@ const ObjectCard = (() => {
    * @param width: the card's width, in the drawing's own units (number)
    * @param capped: list the first eight fields or values and count the
    *   methods, rather than listing every member (bool)
+   * @param options: optional; {delta: draw a subclass's dispositions (bool),
+   *   outside: the bases outside the scanned code up its chain, each
+   *   {name, via} (array)} (object)
    * @return: the sized card, {w, h} readable, for draw (object)
    */
-  function measure(objRow, width, capped) {
-    return sized(heading(objRow), objRow.decorators || [], cardRows(objRow, width, capped),
-      width, objRow.kind === "record");
+  function measure(objRow, width, capped, options) {
+    // size the card from its heading, decorators and member rows; a record is sized as a record
+    return sized(heading(objRow), objRow.decorators || [],
+      cardRows(objRow, width, capped, options || {}), width, objRow.kind === "record");
   }
 
   /* The card of a definition the scan recorded no object row for, sized at a
@@ -224,34 +231,40 @@ const ObjectCard = (() => {
   /* The rows a card draws under its title, in drawing order.
    * Logic: a record lists its fields as the scan saw them and counts how
    *   often it is built and read; an object made of values lists them and
-   *   counts them; any other object names what it is built on and what it
-   *   implements, lists its fields, what it inherits and its bases outside
-   *   the scanned code, then its methods. A capped card lists the first
-   *   eight fields or values with a line counting the rest, and counts the
-   *   methods instead of listing them; nothing else is ever cut.
+   *   counts them; any other object names what it is built on (a base with
+   *   its file where the card names two different classes of its name) and
+   *   what it implements, lists its fields, what it inherits (or, asked for its
+   *   delta and built on a resolved base, its four dispositions) and its
+   *   bases outside the scanned code, then its methods. A capped card lists
+   *   the first eight fields or values with a line counting the rest, and
+   *   counts the methods instead of listing them; nothing else is ever cut. A
+   *   member whose name or type is wider than the card wraps inside it
+   *   (memberRows).
    * @param objRow: the object row (object)
    * @param width: the card's width (number)
    * @param capped: whether the card is capped (bool)
+   * @param options: {delta, outside}, as measure takes them (object)
    * @return: one entry per row -- {field: [name, type]} or
    *   {wrap: lines, cls, indent} (array)
    */
-  function cardRows(objRow, width, capped) {
+  function cardRows(objRow, width, capped, options) {
     const rows = [];
     const line = (cls, size, text) => textRow(cls, size, text, width);
     // how many fields or values the card lists
     const cap = capped ? CARD_CAP : Infinity;
     // the line saying how many of a list the cap left out, when it left any
     const more = (total, noun) => {
-      if (total > cap) rows.push(line("oc-more", 10.5, "+" + count(total - cap, "more " + noun)));
+      if (total > cap) {
+        rows.push(line("oc-more", 10.5, "+" + countNoun(total - cap, "more " + noun, "more " + noun + "s")));
+      }
     };
     if (objRow.kind === "record") {
       const fields = objRow.fields || [];
       // a field's kind only where every place that builds the record agrees
       // on one; none is claimed otherwise
-      fields.slice(0, cap).forEach(field => rows.push({ field: [field.name, field.seen_as || ""] }));
+      fields.slice(0, cap).forEach(field => rows.push(...memberRows(field.name, field.seen_as || "", width)));
       more(fields.length, "field");
-      rows.push(line("oc-badge", 9.5,
-        "built ×" + (objRow.built || 0) + " · read ×" + (objRow.read_at || 0)));
+      rows.push(line("oc-badge", 9.5, recordCounts(objRow)));
       return rows;
     }
     if (objRow.values) {
@@ -260,31 +273,37 @@ const ObjectCard = (() => {
       // is drawn in (a field row's two classes)
       objRow.values.slice(0, cap).forEach(value => rows.push(line("oc-field oc-mono", 11, value)));
       more(objRow.values.length, noun);
-      rows.push(line("oc-badge", 9.5,
-        count(objRow.values.length, objRow.kind === "enum" ? "member" : "allowed value")));
+      const counted = objRow.kind === "enum" ? "member" : "allowed value";
+      rows.push(line("oc-badge", 9.5, countNoun(objRow.values.length, counted, counted + "s")));
       return rows;
     }
-    // the resolved half only: the bases outside the scanned code are named below
-    const bases = builtOn(objRow, false);
+    // a subclass's dispositions take the inherited line's place when asked for and measured
+    const delta = options.delta && hasDelta(objRow);
+    const resolved = objRow.bases_resolved || [];
+    // the file words for a base name, counting every base the card names: those it is built
+    // on, and the bases its drawn overrides name
+    const fileOf = sameNameFiles(resolved.concat(delta ? keptOverrides(objRow).map(entry =>
+      ({ name: entry.from, unit: entry.unit })) : []));
+    // the resolved half only: the bases outside the scanned code are named below; each base
+    // in the written order builtOn keeps, with its file where another base shares its name
+    const bases = builtOn(objRow, false).map((name, i) => name + fileOf(name, (resolved[i] || {}).unit));
     if (bases.length) rows.push(line("oc-more", 10.5, "built on " + bases.join(", ")));
     // what a class implements is its own row, never folded into what it is built on
     const interfaces = objRow.implements || [];
     if (interfaces.length) rows.push(line("oc-more", 10.5, "implements " + interfaces.join(", ")));
     const fields = objRow.fields || [];
-    fields.slice(0, cap).forEach(field => {
-      const name = memberName(field, field.name) + (field.optional ? "?" : "");
-      const type = field.type || "";
-      // a type wider than the room beside its name moves onto its own
-      // indented lines under the name rather than being cut
-      if (textW(type, 11, true) > width - textW(name, 11, true) - 60) {
-        rows.push({ field: [name, ""] });
-        rows.push({ wrap: wrapRows(type, width - 40, 11), cls: "oc-dim-text", indent: 20 });
-      } else rows.push({ field: [name, type] });
-    });
+    // each field by its access word, its name and its optional mark, then its type
+    fields.slice(0, cap).forEach(field => rows.push(...memberRows(
+      memberName(field, field.name) + (field.optional ? "?" : ""), field.type || "", width)));
     more(fields.length, "field");
-    const inherits = objRow.inherits || [];
-    if (inherits.length) {
-      rows.push(line("oc-more", 10.5, "+" + inherits.length + " inherited: " + inherits.join(", ")));
+    // a subclass's dispositions take the inherited line's place, never sit beside it
+    if (delta) {
+      rows.push(...deltaRows(objRow, width, capped, options.outside, fileOf));
+    } else {
+      const inherits = objRow.inherits || [];
+      if (inherits.length) {
+        rows.push(line("oc-more", 10.5, "+" + inherits.length + " inherited: " + inherits.join(", ")));
+      }
     }
     const outside = objRow.bases_unresolved || [];
     if (outside.length) {
@@ -292,15 +311,211 @@ const ObjectCard = (() => {
     }
     const methods = objRow.methods || [];
     if (!methods.length) rows.push(line("oc-dim-text", 10.5, "declares no methods"));
-    else if (capped) rows.push(line("oc-badge", 9.5, count(methods.length, "method")));
+    else if (capped) rows.push(line("oc-badge", 9.5, countNoun(methods.length, "method", "methods")));
     // a method's signature exactly as the scan recorded it, an accessor's
     // "get"/"set" included; where none was recorded, its name with the word
     // "method" in the type's place, never an invented parameter list -- led
     // by its access word either way
-    else methods.forEach(method => rows.push(method.signature
-      ? line("oc-method", 11, memberName(method, method.signature))
-      : { field: [memberName(method, method.name), "method"] }));
+    else methods.forEach(method => rows.push(...(method.signature
+      ? [line("oc-method", 11, memberName(method, method.signature))]
+      : memberRows(memberName(method, method.name), "method", width))));
     return rows;
+  }
+
+  /* One member's rows: its name and its type, drawn so neither runs past the
+   * card's edge and no row is drawn empty.
+   * Logic: name and type share one row where both fit beside each other.
+   *   Otherwise the name takes a row of its own -- wrapped over as many rows as
+   *   it needs, as any long text on a card is, where it is wider than the card
+   *   -- and the type, where the member has one, moves onto indented rows under
+   *   it rather than being cut.
+   * @param name: the member's name as the card shows it (string)
+   * @param type: its type, or a record field's kind; "" when it has none (string)
+   * @param width: the card's width (number)
+   * @return: the rows, {field: [name, type]} or {wrap, cls, indent} (array)
+   */
+  function memberRows(name, type, width) {
+    // the room beside the name: the card less both margins, the name, and the gap a type keeps
+    if (textW(type, 11, true) <= width - textW(name, 11, true) - 60) return [{ field: [name, type] }];
+    // a name the card's inner width holds stays a name row; a longer one wraps in the name's own ink
+    const rows = [textW(name, 11, true) <= width - 20 ? { field: [name, ""] }
+      : textRow("oc-field oc-mono", 11, name, width)];
+    if (type) rows.push({ wrap: wrapRows(type, width - 40, 11), cls: "oc-dim-text", indent: 20 });
+    return rows;
+  }
+
+  /* How often a record is built and read, as one phrase every page prints alike.
+   * Logic: each count the row carries is printed with its number, the reader
+   *   count marked an upper bound per shape; a count the row does not carry was
+   *   never measured, so it is said to be not recorded rather than printed as 0.
+   * @param objRow: a record row (object)
+   * @return: e.g. "built ×2 · read ×3 at most", or "built and read counts not
+   *   recorded" (string)
+   */
+  function recordCounts(objRow) {
+    // a count is measured only where the row carries a number for it
+    const measured = key => typeof objRow[key] === "number";
+    if (!measured("built") && !measured("read_at")) return "built and read counts not recorded";
+    return (measured("built") ? "built ×" + objRow.built : "built count not recorded") + " · " +
+      (measured("read_at") ? "read ×" + objRow.read_at + " at most" : "read count not recorded");
+  }
+
+  /* Whether a row carries a subclass's dispositions to draw: it is built on a
+   * resolved base, and the scan wrote its inherits, overrides and declines
+   * lists. A list the row does not carry was never measured, so a row
+   * missing any of the three draws no delta at all rather than a "none" the
+   * scan never wrote; a missing adds list is the cut chain's mark, not a gap.
+   * @param objRow: an object row (object)
+   * @return: true when the delta is drawn for it (bool)
+   */
+  function hasDelta(objRow) {
+    return (objRow.bases_resolved || []).length > 0 &&
+      ["inherits", "overrides", "declines"].every(kind => Array.isArray(objRow[kind]));
+  }
+
+  /* A subclass's four dispositions as card rows, each read off the measured
+   * row and nothing else.
+   * Logic: inherits, overrides, adds, declines, in that order, each its word
+   *   then its names, or "none" where the scan measured an empty list. A
+   *   declined member is a redefinition too, so it is listed once, under
+   *   declines, and left out of overrides. An override names the base it came
+   *   from, a field marked as a field; where the card names two different
+   *   bases of one class name, on its built-on line or here, each also names
+   *   the file its base is in (fileOf), so the two never read alike. The chain
+   *   is cut when the row carries
+   *   no `adds` key, or when the caller found a base outside the scanned code
+   *   on it or above it -- that proof outranks an adds list an older engine
+   *   wrote on every row. On a cut chain the adds row is the sentence saying
+   *   what it adds is unknown, and each other list covers the scanned part of
+   *   the chain only: an empty one reads "none in the scanned code", since the
+   *   base outside was never read and may hold what the list would name. A
+   *   capped card names the first eight of each list and counts the rest. A
+   *   list wraps only between its entries, so "name ← Base" is never broken at
+   *   its arrow.
+   * @param objRow: an object row hasDelta accepts (object)
+   * @param width: the card's width (number)
+   * @param capped: whether the card is capped (bool)
+   * @param outside: the bases outside the scanned code up the row's chain,
+   *   each {name, via}, via null for the row's own base (array or undefined)
+   * @param fileOf: the file words for a base, from sameNameFiles (function)
+   * @return: the rows, each {wrap, cls} (array)
+   */
+  function deltaRows(objRow, width, capped, outside, fileOf) {
+    const declined = objRow.declines;
+    const cap = capped ? CARD_CAP : Infinity;
+    // cut: the producer left out the adds key, or a base outside the scanned code was found on the chain
+    const cut = !("adds" in objRow) || (outside || []).length > 0;
+    // the words for an empty list: a measured zero on a whole chain, the scanned part's zero on a cut one
+    const empty = cut ? "none in the scanned code" : "none";
+    /* One disposition's row: its word, then its names, the rest counted past the cap.
+     * @param kind: the disposition's word, e.g. "inherits" or "adds" (string)
+     * @param names: the member names to list; empty reads the `empty` words (array)
+     * @return: the row, {wrap, cls} (object)
+     */
+    const dispositionRow = (kind, names) => {
+      const cls = "oc-delta oc-delta-" + kind;
+      if (!names.length) return textRow(cls, 10.5, kind + ": " + empty, width);
+      // the names the cap keeps, then the count of the rest as one more entry
+      const entries = names.slice(0, cap).concat(names.length > cap ? ["+" + (names.length - cap) + " more"] : []);
+      return { wrap: wrapEntries(kind + ":", entries, width - 20, 10.5), cls };
+    };
+    // "name ← Base", a field marked as one, and the base's file where the card names two bases of its name
+    const overridden = keptOverrides(objRow).map(entry =>
+      ("field" in entry ? entry.field + " (field)" : entry.method) + " ← " + entry.from +
+      fileOf(entry.from, entry.unit));
+    return [
+      dispositionRow("inherits", objRow.inherits),
+      dispositionRow("overrides", overridden),
+      cut ? textRow("oc-delta oc-delta-unknown", 10.5, unknownAdds(outside), width)
+        : dispositionRow("adds", objRow.adds),
+      dispositionRow("declines", declined)];
+  }
+
+  /* A subclass's overrides as its overrides row lists them: every
+   * redefinition but the declined ones, which the declines row lists instead.
+   * @param objRow: an object row hasDelta accepts (object)
+   * @return: its override entries, {method|field, from, unit} (array)
+   */
+  function keptOverrides(objRow) {
+    // the member each entry redefines, by the key naming its kind
+    return objRow.overrides.filter(entry =>
+      !objRow.declines.includes("field" in entry ? entry.field : entry.method));
+  }
+
+  /* The words naming a base's file, said only where one card names two
+   * different classes of one name, so the two never read alike; a name the
+   * card gives one class carries none.
+   * @param named: every base the card names, each {name, unit} (array)
+   * @return: a function of a base's name and file giving " (<file>)" or ""
+   *   (function)
+   */
+  function sameNameFiles(named) {
+    // per base name, the files the card's bases of that name are in
+    const filesOf = new Map();
+    named.forEach(base => filesOf.set(base.name, (filesOf.get(base.name) || new Set()).add(base.unit)));
+    return (name, unit) => unit && (filesOf.get(name) || new Set()).size > 1 ? " (" + unit + ")" : "";
+  }
+
+  /* A list's rows, broken only between its entries.
+   * Logic: the head word, then each entry with a comma after every one but the
+   *   last, packed greedily into rows no wider than `room`; an entry that does
+   *   not fit where the row stands starts the next row whole, so a space inside
+   *   an entry, as in "name ← Base", is never where a row ends. An entry wider
+   *   than a whole row is wrapped on its own by wrapLongEntry, so every
+   *   character is still drawn and an arrow still leads its base.
+   * @param head: the word the first row starts with, e.g. "overrides:" (string)
+   * @param entries: the list's entries, in order (array of string)
+   * @param room: the widest a row may draw (number)
+   * @param size: the font size the width is estimated at (number)
+   * @return: the rows (array of string)
+   */
+  function wrapEntries(head, entries, room, size) {
+    const rows = [head];
+    entries.forEach((entry, i) => {
+      // the entry as it is written in the list, a comma after all but the last
+      const written = entry + (i < entries.length - 1 ? "," : "");
+      const last = rows[rows.length - 1];
+      if (textW(last + " " + written, size, true) <= room) rows[rows.length - 1] = last + " " + written;
+      else if (textW(written, size, true) <= room) rows.push(written);
+      else rows.push(...wrapLongEntry(written, room, size));
+    });
+    return rows;
+  }
+
+  /* One list entry wider than a whole row, over rows of its own.
+   * Logic: an override's "name ← Base" is split before its arrow: the name
+   *   wraps over its own rows, and the arrow begins the row carrying the
+   *   base's first piece, so it is never left at a row's end or alone at its
+   *   start; the base's rows are narrowed by the arrow's width so every one
+   *   fits. Any other entry wraps as any long text on a card does.
+   * @param entry: the entry as the list writes it, its comma included (string)
+   * @param room: the widest a row may draw (number)
+   * @param size: the font size the width is estimated at (number)
+   * @return: the rows (array of string)
+   */
+  function wrapLongEntry(entry, room, size) {
+    const arrow = " ← ";
+    const at = entry.indexOf(arrow);
+    if (at < 0) return wrapRows(entry, room, size);
+    // the base and what follows it, wrapped into the room the leading "← " leaves
+    const base = wrapRows(entry.slice(at + arrow.length), room - textW("← ", size, true), size);
+    return wrapRows(entry.slice(0, at), room, size).concat(["← " + base[0]], base.slice(1));
+  }
+
+  /* The sentence a subclass shows in place of its adds list when a base on
+   * it or above it is outside the scanned code, naming that base where the
+   * caller found it.
+   * @param outside: each {name, via}, via null for the row's own base
+   *   (array or undefined)
+   * @return: the sentence, plain text (string)
+   */
+  function unknownAdds(outside) {
+    const tail = " outside the scanned code and may declare its members.";
+    if (!outside || !outside.length) return "What it adds is unknown: a base up its chain is" + tail;
+    // each base by name, with the class it is a base of when that is another class
+    const named = outside.map(base => base.name + (base.via ? ", a base of " + base.via + "," : ""));
+    // the sentence: the named bases joined by "; ", then "is" or "are", then the shared tail
+    return "What it adds is unknown: " + named.join("; ") + (outside.length === 1 ? " is" : " are") + tail;
   }
 
   /* A member's name as the card shows it: a private or protected member of a
@@ -396,5 +611,5 @@ const ObjectCard = (() => {
       escMarkup(type) + "</tspan></text>";
   }
 
-  return { rowFor, summary, render, measure, memberless, draw };
+  return { rowFor, summary, render, measure, hasDelta, recordCounts, memberless, draw };
 })();

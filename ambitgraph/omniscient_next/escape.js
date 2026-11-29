@@ -1,8 +1,9 @@
 /* OMNISCIENT NEXT module, served first. It holds what every other module
    calls: the one escaper every markup sink in the page goes through, an
-   attribute run written through it, and the few small DOM idioms the views
-   share -- an element made with its class, a text child, a key listener for
-   a control that plays a button, and the control an event landed in.
+   attribute run written through it, the one way a count is written with its
+   noun, and the few small DOM idioms the views share -- an element made with
+   its class, a text child, a key listener for a control that plays a button,
+   and the control an event landed in.
 
    The escaper is the one implementation on purpose: a hand-copied
    escaper per view drifts, and the two-character kind escapes `&` and `<`
@@ -49,6 +50,22 @@ function markupAttrs(attrs) {
   return Object.keys(attrs)
     .map(name => name + '="' + escMarkup(attrs[name]) + '"')
     .join(" ");
+}
+
+/* A count written with its noun, the noun in the singular for exactly one.
+ * Logic: the number goes through the escaper above, because a count the page
+ *   data carries is whatever its producer wrote; the nouns are the caller's
+ *   own words and are not escaped. A count that is a number escapes to
+ *   itself, so the same words serve a text sink as well as a markup one.
+ *   It is the shared way to write a counted noun; a script that builds one
+ *   itself chooses the noun's number where it builds it.
+ * @param number: the count (number)
+ * @param one: the noun for a count of one, e.g. "family" (string)
+ * @param many: the noun for every other count, zero included, e.g. "families" (string)
+ * @return: the escaped number, a space and the noun (string)
+ */
+function countNoun(number, one, many) {
+  return escMarkup(number) + " " + (number === 1 ? one : many);
 }
 
 /* A new element of the given tag, carrying the given class. */

@@ -54,9 +54,13 @@ _DIR = os.path.dirname(os.path.abspath(__file__))
 # insideview.js after objectcard.js and before library.js: it measures and
 # wraps with graph.js's width model and draws every card through `ObjectCard`,
 # and it declares `InsideView`, which library.js constructs.
-_MODULES = ("escape.js", "paths.js", "charts.js", "wholemap.js", "graph.js",
-            "objectcard.js", "classdiagram.js", "insideview.js", "library.js",
-            "siderail.js", "filterpanel.js", "search.js")
+# wholemap.js after insideview.js: its function floor constructs `InsideView` the
+# first time a file opens into its functions, and a class binding is in its dead
+# zone until its module has run. It declares `WholeMap`, which only the bootstrap
+# constructs.
+_MODULES = ("escape.js", "paths.js", "charts.js", "graph.js",
+            "objectcard.js", "classdiagram.js", "insideview.js", "wholemap.js",
+            "library.js", "siderail.js", "filterpanel.js", "search.js")
 
 
 def _read(name: str) -> str:
@@ -357,7 +361,19 @@ def _function_rows(uid, lang, lane, syms, calls_by_callee, ambiguous_by_lang,
     plus "untraced" (which reason), never callers/sites/
     ambiguous_definers/same_name_lines: an empty caller list would claim a
     measurement this run never made. Otherwise attach callers/sites (same
-    `lane`-and-counts gate); attach ambiguous_definers wherever the name's
+    `lane`-and-counts gate) to the name's designated row -- its one traced
+    row at module scope, where the in-file lane resolves a call, else its
+    first traced row -- and point every other traced row of the name at it
+    (same_name_of). Another file's calls ride the designated row only where
+    an import can reach it: where the arm records scopes, only a row bound
+    at module scope. A nested designated row carries an empty caller list,
+    and another file's call by its name -- which builds a module-level
+    class of that name, say -- stays among the file's unattributed calls.
+    Where the lane counts in-file calls, the designated row carries them as
+    inside {sites, by} when it is that module-scope row;
+    when no single module-scope row exists, the calls it recorded under the
+    name are kept as inside {untied}, tied to no definition. Attach
+    ambiguous_definers wherever the name's
     pool says more than one file defines it, independent of whether
     callers were attached.
     Returns (fns, others, fn_note, unattributed)."""
@@ -455,9 +471,39 @@ def _function_rows(uid, lang, lane, syms, calls_by_callee, ambiguous_by_lang,
             traced_lines_by_name.setdefault(
                 row["name"], []).append(row["line"])
 
+    # the one row each name's in-file count belongs to. The in-file lane
+    # counts a call only where it resolves to the name's single
+    # module-scope definition, so its count belongs to the one traced
+    # callable row bound at module scope -- an empty scope, or no scope where
+    # the arm records none -- and to no row when there is not exactly one
+    # such row: a nested definition that merely comes first by line is
+    # another function
+    module_rows = {}
+    for row, reason in zip(fns_raw, reasons):
+        if (reason is None and row["kind"] in CALLABLE_KINDS
+                and row.get("scope", "") == ""):
+            module_rows.setdefault(row["name"], []).append(row)
+    count_row = {name: rows_here[0] for name, rows_here in module_rows.items()
+                 if len(rows_here) == 1}
+    # the row that speaks for each name: the row its in-file count belongs
+    # to, else the first one traced
+    designated = {}
+    for row, reason in zip(fns_raw, reasons):
+        if reason is None and row["kind"] in CALLABLE_KINDS:
+            designated.setdefault(row["name"], count_row.get(row["name"], row))
+
+    def _reached_from_other_files(row):
+        """Whether another file's call by this row's name can land on it.
+
+        An import reaches only a name the file binds at module level, so a
+        row whose arm records its scope is reached only when it is bound at
+        module scope; a definition inside a function or a class never is,
+        whatever the module binds under its name. A row of an arm that
+        records no scope cannot be told apart and is taken as reached, as
+        the cross-file lane resolved it."""
+        return row.get("scope", "") == ""
+
     caller_cache = {}
-    # the line of the row that speaks for each name: the first one traced
-    designated_line = {}
     fns = []
     for row, reason in zip(fns_raw, reasons):
         out = dict(row)
@@ -497,32 +543,44 @@ def _function_rows(uid, lang, lane, syms, calls_by_callee, ambiguous_by_lang,
             fns.append(out)
             continue
         if lane and counts_available:
-            if name in designated_line:
-                # the group's first traced row already carries this name's
+            if row is not designated[name]:
+                # the group's designated row already carries this name's
                 # callers; this row points at it instead of repeating them
-                out["same_name_of"] = designated_line[name]
+                out["same_name_of"] = designated[name]["line"]
                 fns.append(out)
                 continue
-            designated_line[name] = row["line"]
             if name not in caller_cache:
                 caller_cache[name] = _callers_for_name(
                     name, uid, calls_here, idx)
-            out["callers"], out["sites"] = caller_cache[name]
+            # a row no import can reach is credited with no other file's
+            # call: the measured answer for it is none
+            out["callers"], out["sites"] = (caller_cache[name]
+                                            if _reached_from_other_files(row)
+                                            else ([], 0))
             # uses inside this same file, for a lane that counts them. Only
             # a row traced this far gets the key: a short or untraced name
             # was never counted, so a zero here would claim a look that
             # never happened
-            if within_measured:
+            # each calling function with its uses, most uses first, a tie
+            # broken by name, so the line the page draws from this list is
+            # stable between scans
+            by_calling_function = [
+                [calling_function, n_uses]
+                for calling_function, n_uses
+                in sorted((within_by_caller.get(name) or {}).items(),
+                          key=lambda pair: (-pair[1], pair[0]))]
+            if within_measured and by_calling_function and count_row.get(name) is not row:
+                # the lane recorded calls under this name, and no one
+                # module-level definition of it is a traced row here (a
+                # module-level class shares the name with a nested
+                # function, or two module-level rows share it): the calls
+                # stay counted, tied to no definition, so no line is drawn
+                # into this row and no use is credited to it
+                out["inside"] = {"untied": by_calling_function}
+            elif within_measured:
                 inside = {"sites": within_counts.get(name, 0)}
-                by_calling_function = within_by_caller.get(name)
                 if by_calling_function:
-                    # most uses first, a tie broken by name, so the line the
-                    # page draws from this list is stable between scans
-                    inside["by"] = [
-                        [calling_function, n_uses]
-                        for calling_function, n_uses
-                        in sorted(by_calling_function.items(),
-                                  key=lambda pair: (-pair[1], pair[0]))]
+                    inside["by"] = by_calling_function
                 out["inside"] = inside
         definers = ambiguous_by_lang.get(lang, {}).get(name)
         if definers:
@@ -568,7 +626,9 @@ def _lane_limits(lang: str, edge_coverage: dict) -> list:
 
     The page shows these twice over -- once per file for the file's own
     lane, once for the whole run -- so both readings come from here and a
-    reader never meets two wordings of one limit."""
+    reader never meets two wordings of one limit. Every word that follows a
+    count takes its number from explain.count_word."""
+    word = explain.count_word
     limits = []
     if lang == "py":
         limits.append(
@@ -580,10 +640,10 @@ def _lane_limits(lang: str, edge_coverage: dict) -> list:
         hidden = edge_coverage.get("py_call_not_defined_in_target", 0)
         if hidden:
             limits.append(
-                f"{hidden} call{'s' if hidden != 1 else ''} in Python "
-                f"files {'import' if hidden != 1 else 'imports'} a name "
+                f"{hidden} {word(hidden, 'call', 'calls')} in Python "
+                f"files {word(hidden, 'imports', 'import')} a name "
                 f"from a package that only re-exports it, and "
-                f"{'are' if hidden != 1 else 'is'} not followed to the "
+                f"{word(hidden, 'is', 'are')} not followed to the "
                 f"file that defines it.")
     if lang == "js":
         limits.append(
@@ -600,11 +660,12 @@ def _lane_limits(lang: str, edge_coverage: dict) -> list:
     if lang == "py":
         parse_errors = edge_coverage.get("parse_errors", 0)
         if parse_errors:
+            # the verb agrees with "calls", which is plural whatever the
+            # count of files; only the noun and the pronoun follow the count
             limits.append(
-                f"{parse_errors} Python file"
-                f"{'s' if parse_errors != 1 else ''} could not be parsed, "
-                f"so calls from "
-                f"{'them are' if parse_errors != 1 else 'it is'} not "
+                f"{parse_errors} Python "
+                f"{word(parse_errors, 'file', 'files')} could not be parsed, "
+                f"so calls from {word(parse_errors, 'it', 'them')} are not "
                 f"traced.")
     return limits
 
@@ -645,17 +706,21 @@ def _call_limits(edge_coverage: dict, caps: dict, present_langs: set) -> list:
     units_capped = caps.get("units_capped", 0)
     if units_capped:
         cap = caps.get("calls_per_unit")
+        word = explain.count_word
         # a ceiling on how many targets one file records, which is a
-        # property of the run rather than of any language: lanes stays empty
+        # property of the run rather than of any language: lanes stays empty.
+        # The verb and "their" follow the capped files; "other files",
+        # "targets" and "are recorded" follow the cap
         limits.append({"sentence": (
-            f"{units_capped} file{'s' if units_capped != 1 else ''} call "
-            f"more than {cap} other files; only "
-            f"{'their' if units_capped != 1 else 'its'} {cap} "
-            f"most-called targets are recorded."), "lanes": []})
+            f"{units_capped} {word(units_capped, 'file calls', 'files call')} "
+            f"more than {cap} other {word(cap, 'file', 'files')}; only "
+            f"{word(units_capped, 'its', 'their')} {cap} "
+            f"most-called {word(cap, 'target is', 'targets are')} recorded."),
+            "lanes": []})
     return limits
 
 
-def _structure_lane(run_path: str, filename: str, rows_key: str):
+def _structure_lane(run_path: str, filename: str, rows_key: str, extra_keys=()):
     """One structure lane's rows for this run, grouped by file, beside the
     languages that lane actually read.
 
@@ -673,9 +738,13 @@ def _structure_lane(run_path: str, filename: str, rows_key: str):
     @param filename: the artifact's name under the run's results folder (str)
     @param rows_key: the artifact's OWN top-level key for its rows, which is not
         always the name the rows go by on the page (str)
+    @param extra_keys: the artifact's other top-level keys to carry whole, each
+        only where the artifact holds it (tuple of str)
     @return: the languages read, the languages whose relations were measured,
-        the rows per file uid, and the text cap the lane applied where it
-        reported one, or None (dict or None)
+        the rows per file uid, the text cap the lane applied where it reported
+        one, the files it could not read with each one's reason, the lane's
+        blind counts (what it could not read, by class), and the extra keys
+        found, or None (dict or None)
     """
     path = os.path.join(run_path, "results", filename)
     try:
@@ -706,8 +775,17 @@ def _structure_lane(run_path: str, filename: str, rows_key: str):
     related = coverage.get("languages_related", shaped)
     if not isinstance(related, list):
         return None
+    # the files of a read language the lane could not read, each with its
+    # reason, where it reported them; a file page says that reason
+    blind = coverage.get("blind_by_uid")
+    # what the lane could not read, counted by class; None where the artifact does not say,
+    # which is never read as nothing unread
+    blind_counts = coverage.get("blind")
     return {"shaped": set(shaped), "related": set(related), "rows": by_uid,
-            "text_cap": cap}
+            "text_cap": cap, "blind": blind if isinstance(blind, dict) else {},
+            "blind_counts": blind_counts if isinstance(blind_counts, dict) else None,
+            # each extra key the artifact holds, carried as the artifact wrote it
+            "extra": {key: artifact[key] for key in extra_keys if key in artifact}}
 
 
 def _shapes_carrier(symbol_rows: list, shape_rows) -> tuple:
@@ -817,6 +895,9 @@ def _attach_structure(node: dict, symbol_rows: list, shapes_lane,
         carrier, refused = _shapes_carrier(symbol_rows,
                                            shapes_lane["rows"].get(uid, ()))
         node["shapes"], node["shapes_refused"] = carrier, refused
+        # a file of a read language that the lane could not read carries why
+        if isinstance(shapes_lane["blind"].get(uid), str):
+            node["shapes_blind"] = shapes_lane["blind"][uid]
     if objects_lane is not None and lang in objects_lane["shaped"]:
         # declaration order decides which parent's method wins, so the artifact's
         # own order is carried through rather than sorted into any other one
@@ -1027,7 +1108,8 @@ def build_data(run_path: str, *, as_export: bool = False) -> dict:
     # the two structure lanes, read once for the run. Each artifact names its
     # rows by its own key, which is not the name they go by on the page
     shapes_lane = _structure_lane(run_path, "function_shapes.json", "shapes")
-    objects_lane = _structure_lane(run_path, "object_schema.json", "objects")
+    objects_lane = _structure_lane(run_path, "object_schema.json", "objects",
+                                   extra_keys=("record_admission",))
     # the model-written words the run's checking pass accepted, per file
     carried = _carried_words(run_path)
     # the opening words the scan recorded, per file, for the explanation layer
@@ -1236,6 +1318,24 @@ def build_data(run_path: str, *, as_export: bool = False) -> dict:
     # say the engine cut a label only where the engine said so
     if shapes_lane is not None and shapes_lane["text_cap"] is not None:
         data["text_cap"] = shapes_lane["text_cap"]
+    # the rule that admitted every inferred record, carried whole so the page
+    # says the run's own rule from its numbers; a run that states no rule carries none
+    admission = objects_lane["extra"].get("record_admission") if objects_lane is not None else None
+    if isinstance(admission, dict):
+        data["record_admission"] = admission
+    # how many Python files the objects lane could not read: it counts each refused Python file
+    # once, under "py_" and the refusal's class, so the page never says a file it never read
+    # holds no class or record; left off where the lane does not say
+    blind = objects_lane["blind_counts"] if objects_lane is not None else None
+    if blind is not None:
+        data["unread_python_files"] = sum(
+            count for refusal, count in blind.items()
+            if str(refusal).startswith("py_") and isinstance(count, int))
+    # the languages the run read function structure for, which a file page
+    # names when its own language is not among them; absent when the run
+    # carries no shape lane at all, which the page says in its own words
+    if shapes_lane is not None:
+        data["shapes_languages"] = sorted(shapes_lane["shaped"])
     return data
 
 
