@@ -122,7 +122,9 @@ _STYLE_EXTS = frozenset(("css", "scss", "sass", "less", "styl"))
 _CONFIG_EXTS = frozenset(("json", "yaml", "yml", "toml", "ini", "cfg", "env"))
 _CONFIG_BASES = frozenset(("makefile", "package.json"))
 _SCRIPT_EXTS = frozenset(("sh", "bash", "ps1", "bat", "cmd"))
-_SCRIPT_SEGMENTS = frozenset(("scripts", "bin", "tools", "_ops"))
+# only generic names: a folder name one code base gives its own scripts
+# arrives through that code base's scan config (`script_dirs`), never here
+_SCRIPT_SEGMENTS = frozenset(("scripts", "bin", "tools"))
 _ROUTE_STRUCT_SEGMENTS = frozenset(("routes", "routers"))
 _PAGE_EXTS = frozenset(("tsx", "jsx", "vue", "svelte", "html", "jsp", "astro", "mdx"))
 _PAGE_SEGMENTS = frozenset(("pages", "components", "views", "templates", "layouts"))
@@ -134,7 +136,7 @@ _TEST_SEGMENTS = frozenset(("tests", "test", "__tests__", "spec", "specs"))
 _TEST_BASES = frozenset(("conftest.py",))
 
 
-def family_of(unit, routes_by_uid=None):
+def family_of(unit, routes_by_uid=None, script_dirs=()):
     """Return the family key a unit's uid is classified into.
     Logic: applies route, test, filename-convention, tables, styles,
     config, scripts, structural-route, pages and helper rules in that
@@ -145,6 +147,10 @@ def family_of(unit, routes_by_uid=None):
            rule 1a; every other rule is dialect-independent, so omitting this
            (None or {}) agrees with passing real routes on every unit that
            carries no route fact (dict of uid to route facts, or None)
+    @param script_dirs: the scan config's extra scripts-folder names, read by
+           rule 5 beside the built-in ones and matched the same way: against
+           any directory segment, in any case; a non-string entry is ignored
+           (iterable of str)
     @return: a member of KEYS, always; never raises (str)
     """
     uid = _uid_of(unit)
@@ -208,9 +214,16 @@ def family_of(unit, routes_by_uid=None):
             or (base.startswith(".") and base.rfind(".") == 0)):
         return "config"
 
-    # 5 -- scripts.
+    # 5 -- scripts: a script extension, or a built-in or configured scripts folder.
     if ext in _SCRIPT_EXTS or any(s in _SCRIPT_SEGMENTS for s in segs):
         return "scripts"
+    if script_dirs:
+        # configured: lowercased like the segments they are compared with; a
+        # bare string is one name, never a run of one-letter names
+        names = (script_dirs,) if isinstance(script_dirs, str) else script_dirs
+        extra = {d.lower() for d in names if isinstance(d, str)}
+        if any(s in extra for s in segs):
+            return "scripts"
 
     # 5b -- routes (structural), deliberately AFTER tables/styles/config/scripts.
     if any(s in _ROUTE_STRUCT_SEGMENTS for s in segs):
@@ -238,7 +251,7 @@ def family_of(unit, routes_by_uid=None):
 # ---------------------------------------------------------------------------
 
 
-def families_in_use(units, routes_by_uid=None):
+def families_in_use(units, routes_by_uid=None, script_dirs=()):
     """Return every family that has at least one unit, each with its units.
     Logic: walks units once, bucketing by family_of, then emits the
     non-empty buckets in FAMILIES order with each bucket's units sorted
@@ -246,13 +259,14 @@ def families_in_use(units, routes_by_uid=None):
 
     @param units: the units to classify, each exposing or being a uid (iterable of Unit or str)
     @param routes_by_uid: forwarded to family_of unchanged (dict of uid to route facts, or None)
+    @param script_dirs: forwarded to family_of unchanged (iterable of str)
     @return: (key, units) pairs in FAMILIES order; a family with no units is
              omitted -- deterministic across hash seeds, since every bucket
              is re-sorted before it is returned (tuple of tuple)
     """
     buckets = {}
     for u in units:                       # u: one unit being classified
-        key = family_of(u, routes_by_uid)
+        key = family_of(u, routes_by_uid, script_dirs)
         buckets.setdefault(key, []).append(u)   # add to this family's bucket, creating it if new
     out = []
     for key, _name, _letter, _light, _dark in FAMILIES:   # walk families in fixed display order
@@ -293,7 +307,7 @@ def _inbound(model, uid):
             + len(model.called_by.get(uid, ())))
 
 
-def wired(unit, model, family=None):
+def wired(unit, model, family=None, script_dirs=()):
     """Return whether a unit reads as live, coming, or only partially known.
     Logic: model.edges_damaged forces "partial" for every unit; otherwise
     an inbound edge means "live", and so does an entry-point family
@@ -305,8 +319,11 @@ def wired(unit, model, family=None):
            bucketing families_in_use produced for this render -- so the
            status drawn beside a unit never disagrees with the family
            chip it sits under; omitted (None), falls back to
-           family_of(unit, None), the route-blind answer, for a caller
-           with no bucketing of its own (e.g. a bare unit test) (str or None)
+           family_of(unit, None, script_dirs), the route-blind answer, for a
+           caller with no bucketing of its own (e.g. a bare unit test) (str or None)
+    @param script_dirs: the scan config's extra scripts-folder names, read
+           only by that fallback, so a configured scripts folder reads as a
+           built-in one (iterable of str, or one str)
     @return: "live", "coming", or "partial" -- only "helpers" and "modules"
              can ever be "coming", since every other family is an entry
              point by nature (str)
@@ -317,7 +334,7 @@ def wired(unit, model, family=None):
     if _inbound(model, uid) > 0:
         return "live"
     # fkey: the family key actually used below (short for "family key")
-    fkey = family if family is not None else family_of(unit, None)
+    fkey = family if family is not None else family_of(unit, None, script_dirs)
     if fkey in ENTRY_FAMILIES:
         return "live"
     return "coming"
@@ -401,7 +418,8 @@ DEFINITIONS = {
     "tables": ("Where the app's data shape lives — migrations, schemas, and "
                "files named or foldered as models."),
     "scripts": ("Things you run rather than import — shell and batch files, and "
-                "whatever sits in a scripts, bin or tools folder."),
+                "whatever sits in a scripts, bin or tools folder, or in a "
+                "folder the scan config names under script_dirs."),
     "config": ("Settings and manifests rather than code — declaration files, by "
                "extension or by well-known name."),
     "styles": "How the app looks — stylesheets, by file type.",

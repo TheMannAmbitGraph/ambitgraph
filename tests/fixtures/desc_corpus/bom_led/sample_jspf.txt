@@ -1,0 +1,4 @@
+﻿<%-- Totals the batch outcome for a batch run. --%>
+<% int field01 = 0; %>
+<% int field02 = 0; %>
+<% int field03 = 0; %>

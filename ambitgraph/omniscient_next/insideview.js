@@ -685,7 +685,7 @@ class InsideView {
       });
       if (group.ports.length > 4) {
         const more = group.ports.length - 4;
-        items.push({ label: "+" + more + " more file" + (more === 1 ? "" : "s"),
+        items.push({ label: "+" + countNoun(more, "more file", "more files"),
           cls: "iv-more", y });
         y += 16;
       }
@@ -1180,7 +1180,7 @@ class InsideView {
     if (row.short_name_min) return "too short";
     if (row.untraced) return row.untraced === "kind" ? "not traced" : "ambiguous";
     if (row.same_name_of) return "→ L" + row.same_name_of;
-    if (row.ambiguous_definers) return "name in " + row.ambiguous_definers + " files";
+    if (row.ambiguous_definers) return "name in " + countNoun(row.ambiguous_definers, "file", "files");
     if (!("callers" in row)) return row.inside ? "" : "not traced";
     const cross = row.callers.length;
     const inside = row.inside && row.inside.sites;
@@ -1259,7 +1259,7 @@ class InsideView {
       const dim = !!focus && focus !== portId && !this._related(edgeSet, focus, portId);
       // the hover title: the file's whole id, then every line with its sites
       const title = file.id + " — " + port.lines.map(line => this._portLineText(line) +
-        " · " + line.sites + " site" + (line.sites === 1 ? "" : "s")).join(" | ");
+        " · " + countNoun(line.sites, "site", "sites")).join(" | ");
       let y = item.textY;
       g += '<g class="iv-port ' + gradeClass + (dim ? " iv-dim" : "") +
         (focus === portId ? " iv-pinned" : "") + '" data-iv-id="' + portId +
@@ -1315,8 +1315,7 @@ class InsideView {
     }
     if (!line.targetName) {
       // an outbound line: the callee file and how its sites are accounted for
-      if (line.grade === "a") return name + " — " + line.sites + " site" +
-        (line.sites === 1 ? "" : "s");
+      if (line.grade === "a") return name + " — " + countNoun(line.sites, "site", "sites");
       if (line.grade === "b") return name + " — " + line.sites + " sites, several functions";
       if (line.grade === "c") return "maybe: " + name + " — counts differ";
       return name + " — unresolved, no local function names it";
@@ -1394,7 +1393,7 @@ class InsideView {
    * @return: the rows to draw (array of string)
    */
   _outboundRows(line, w) {
-    const sites = line.sites + " site" + (line.sites === 1 ? "" : "s");
+    const sites = countNoun(line.sites, "site", "sites");
     if (line.grade === "a") return [sites];
     if (line.grade === "b") return [sites + ",", "several functions"];
     if (line.grade === "c") return ["maybe — counts differ"];
@@ -1512,15 +1511,19 @@ class InsideView {
     const total = edgeSet.visible.length;
     const matchedShown = edgeSet.visible.filter(edge =>
       edge.kind === "builds" || edge.kind === "named").length;
-    let line = total + " connection" + (total === 1 ? "" : "s") +
-      " drawn, each from this page's own data · " + matchedShown +
-      " of them matched by name";
+    // one connection is spoken of alone: no "each", and "it is" or "it is not"
+    // where several read "N of them"
+    const matched = countWord(total,
+      "it is " + countWord(matchedShown, "", "not ") + "matched by name",
+      matchedShown + " of them matched by name");
+    let line = countNoun(total, "connection", "connections") + " drawn, " +
+      countWord(total, "", "each ") + "from this page's own data · " + matched;
     const left = edgeSet.totalWallPairs - edgeSet.drawnWallPairs;
     // "every connection" must mean every one, so that state names the pairs
     // the folder-port cap or an uncreditable grade kept off the canvas
     if (showAll && left > 0) {
       line += " · " + countNoun(left, "caller/callee pair", "caller/callee pairs") +
-        " in this file's own data " + (left === 1 ? "is" : "are") +
+        " in this file's own data " + countWord(left, "is", "are") +
         " not drawn here (folder-port cap, or no single function to credit)";
     }
     return '<div class="iv-footer">' + line + "</div>";

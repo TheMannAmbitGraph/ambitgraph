@@ -256,6 +256,20 @@ def cmd_map(args) -> int:
                       idle_minutes=idle_minutes, on_bound=on_bound)
 
 
+def _force_utf8_console() -> None:
+    """Set this process's stdout and stderr to UTF-8 with replacement, so a
+    line naming a path whose letters the console code page lacks is written
+    instead of raising UnicodeEncodeError and ending the command. The same
+    rule as ambitgraph/cli.py's _force_utf8_console, kept by value because
+    this package imports no engine code. A stream that cannot be
+    reconfigured is left as it is."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv) -> int:
     """Parse the command line and run cmd_map with it.
 
@@ -266,6 +280,7 @@ def main(argv) -> int:
     # folder before PATH unless this variable is set; every program this
     # process starts inherits it
     os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+    _force_utf8_console()
     parser = build_parser()
     args = parser.parse_args(argv)
     return cmd_map(args)

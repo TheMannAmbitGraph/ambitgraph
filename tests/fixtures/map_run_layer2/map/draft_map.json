@@ -1,0 +1,215 @@
+{
+ "repo": "C:/work/sample/map_repo",
+ "engine": "ambitgraph 0.1.0",
+ "units": [
+  {
+   "anchor": "app/helpers.py::shout",
+   "file": "app/helpers.py",
+   "hook": "shout",
+   "granularity": "component",
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family_structural": "module-export-consume",
+   "hint": "helper function",
+   "evidence": "Defines shout(value); imported and called as app.helpers.shout by app/main.py",
+   "symbol": {
+    "id": "app/helpers.py#shout",
+    "name": "shout",
+    "line": 4,
+    "kind": "function",
+    "match": "exact"
+   }
+  },
+  {
+   "anchor": "app/main.py::run_report",
+   "file": "app/main.py",
+   "hook": "run_report",
+   "granularity": "component",
+   "role": "filler",
+   "parent": "app/helpers.py::shout",
+   "confidence": "high",
+   "family_structural": "module-export-consume",
+   "hint": "entry point / consumer of helper",
+   "evidence": "Imports app.helpers and requests (unresolved); run_report folds app.helpers.shout over rows, consuming the helper module's exported function",
+   "symbol": {
+    "id": "app/main.py#run_report",
+    "name": "run_report",
+    "line": 6,
+    "kind": "function",
+    "match": "exact"
+   }
+  },
+  {
+   "anchor": "app/__init__.py::module docstring",
+   "file": "app/__init__.py",
+   "hook": "module docstring",
+   "granularity": "module",
+   "role": "unclear",
+   "parent": "",
+   "confidence": "low",
+   "family_structural": "singletons",
+   "hint": "package init",
+   "evidence": "Empty package marker file, only a docstring, no code defined or consumed",
+   "symbol": {
+    "match": "none"
+   }
+  },
+  {
+   "anchor": "js/util.js::fmtLabel, fmtCount (module.exports)",
+   "file": "js/util.js",
+   "hook": "fmtLabel, fmtCount (module.exports)",
+   "granularity": "module",
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family_structural": "module-export-consume",
+   "hint": "shared JS helper module",
+   "evidence": "Defines fmtLabel and fmtCount and exports both via module.exports; js/app.js requires this module by relative path and calls util.fmtLabel",
+   "symbol": {
+    "match": "none"
+   }
+  },
+  {
+   "anchor": "js/app.js::bootWidget",
+   "file": "js/app.js",
+   "hook": "bootWidget",
+   "granularity": "component",
+   "role": "filler",
+   "parent": "js/util.js::fmtLabel, fmtCount (module.exports)",
+   "confidence": "high",
+   "family_structural": "module-export-consume",
+   "hint": "widget boot function / consumer of helper module",
+   "evidence": "require(\"./util\") then calls util.fmtLabel(el.title) inside bootWidget, consuming only one of the two exported functions (fmtCount unused)",
+   "symbol": {
+    "id": "js/app.js#bootWidget",
+    "name": "bootWidget",
+    "line": 3,
+    "kind": "function",
+    "match": "exact"
+   }
+  },
+  {
+   "anchor": "sql/001_init.sql::CREATE TABLE widgets",
+   "file": "sql/001_init.sql",
+   "hook": "CREATE TABLE widgets",
+   "granularity": "module",
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family_structural": "named-table-reference",
+   "hint": "schema migration / table definition",
+   "evidence": "Defines the widgets table schema (id INT PRIMARY KEY, label VARCHAR(64)); referenced by name in web/page.jsp's readSql/writeSql and web/report.jsp's dynamic SELECT * FROM <table>",
+   "symbol": {
+    "id": "sql/001_init.sql#widgets",
+    "name": "widgets",
+    "line": 2,
+    "kind": "table",
+    "match": "unique_token"
+   }
+  },
+  {
+   "anchor": "web/shared.jsp::renderHeader",
+   "file": "web/shared.jsp",
+   "hook": "renderHeader",
+   "granularity": "component",
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family_structural": "jsp-include-emit",
+   "hint": "shared JSP include / markup emitter",
+   "evidence": "JSP declaration block (<%! %>) defining renderHeader(String title), a reusable markup-emitting method meant to be pulled in via <%@ include %>",
+   "symbol": {
+    "id": "web/shared.jsp#renderHeader",
+    "name": "renderHeader",
+    "line": 2,
+    "kind": "method",
+    "match": "exact"
+   }
+  },
+  {
+   "anchor": "web/page.jsp::<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>",
+   "file": "web/page.jsp",
+   "hook": "<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>",
+   "granularity": "component",
+   "role": "filler",
+   "parent": "web/shared.jsp::renderHeader",
+   "confidence": "high",
+   "family_structural": "jsp-include-emit",
+   "hint": "JSP page consuming shared include + schema table + JS module",
+   "evidence": "Includes shared.jsp then invokes renderHeader(\"Widgets\"); also references two <script> tags (one resolvable to js/app.js, one to a missing file) and embeds SQL strings targeting the widgets table from sql/001_init.sql",
+   "symbol": {
+    "match": "none"
+   }
+  },
+  {
+   "anchor": "web/report.jsp::sql = \"SELECT * FROM \" + table",
+   "file": "web/report.jsp",
+   "hook": "sql = \"SELECT * FROM \" + table",
+   "granularity": "fragment",
+   "role": "filler",
+   "parent": "",
+   "confidence": "medium",
+   "family_structural": "named-table-reference",
+   "hint": "dynamic SQL fragment referencing schema table",
+   "evidence": "Builds a dynamic SQL string via string concatenation with a request parameter, targeting a table name resolved at runtime (structurally parallel to page.jsp's static SQL against the widgets table)",
+   "symbol": {
+    "match": "none"
+   }
+  }
+ ],
+ "families": [
+  {
+   "name": "module-export-consume",
+   "members": [
+    "app/helpers.py::shout",
+    "app/main.py::run_report",
+    "js/app.js::bootWidget",
+    "js/util.js::fmtLabel, fmtCount (module.exports)"
+   ]
+  },
+  {
+   "name": "jsp-include-emit",
+   "members": [
+    "web/page.jsp::<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>",
+    "web/shared.jsp::renderHeader"
+   ]
+  },
+  {
+   "name": "named-table-reference",
+   "members": [
+    "sql/001_init.sql::CREATE TABLE widgets",
+    "web/report.jsp::sql = \"SELECT * FROM \" + table"
+   ]
+  },
+  {
+   "name": "singletons",
+   "members": [
+    "app/__init__.py::module docstring"
+   ]
+  }
+ ],
+ "stats": {
+  "units": 9,
+  "families": 4,
+  "roles": {
+   "structure_owner": 4,
+   "filler": 4,
+   "unclear": 1
+  },
+  "units_without_symbol": 4,
+  "duplication_rate": 0.0,
+  "duplication_clusters": 0
+ },
+ "engine_fingerprint": "eaaef35077a09027dd52d33a7935f45507657dee0416b80d5a914e0fe42ccab9",
+ "engine_commit": "61d27969d515107d73a6042d5e97ed28afcc3f1d",
+ "files": {
+  "artifact": "results/symbols.json",
+  "count": 9,
+  "symbols": 7,
+  "instrument": {
+   "name": "ambitgraph.symbols",
+   "version": "0.1.0"
+  }
+ }
+}

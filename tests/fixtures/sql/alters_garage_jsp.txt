@@ -1,0 +1,5 @@
+<%!
+    public void migrate() {
+        String ddl = "ALTER TABLE garage_items ADD COLUMN active INT";
+    }
+%>

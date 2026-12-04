@@ -1,0 +1,143 @@
+{
+ "provenance": {
+  "what": "The four real DELTA runs behind the per-family-job roles price model, reduced to NUMBERS ONLY.",
+  "why": "A byte-priced roles stage under-quoted run-a-delta3 by 55% (band-scope $1.70-$5.80 MODELED vs $8.99 MEASURED) because roles cost tracks FAMILY JOBS, not bytes -- tokens/job stayed within 1.8x across a 130x byte range while tokens/byte swung 7x.",
+  "why_family_count": "A FAMILY count priced as a JOB count under-quoted a single-big-family delta ~4x. run-a-delta and run-b-delta are endpoints too: both MISSED under the family-count model (predicted 7-7 vs real 10; predicted 10-10 vs real 13). known_chunk_jobs (the touched families' own baseline member counts chunked at ROLES_JOB_MEMBERS=35, same arithmetic emit_roles runs) makes the job band's high end the wider of a MEASURED family->job ratio and a MEASURED chunk count.",
+  "source": "the meter.json, inventory.json, pending/roles.workflow.js and results/*.json files of the four runs run-a-delta, run-a-delta2, run-a-delta3 and run-b-delta",
+  "contains": "per-stage token counts, a file/byte census, and known/new-file family and job counts. No paths, no filenames, no file content -- the scanned tree does not enter this repo.",
+  "known_families_definition": "distinct family names (excluding singletons/unassigned) touched by the baseline's OWN units at the changed files' paths that the baseline already knew about (known_files); new_files are changed files with no baseline units at all.",
+  "known_chunk_jobs_definition": "sum over touched known families of ceil(baseline family member count / 35) -- the same per-family chunking emit_roles itself performs (emit.py ROLES_JOB_MEMBERS), read off data predict_delta_roles_jobs already loads.",
+  "actual_jobs_definition": "len(JOBS) read directly from that run's own emitted pending/roles.workflow.js -- the ground truth job count production actually opened.",
+  "regenerate": "re-run the generator that reduces the four runs' artifacts to these numbers; test_the_delta_fixture_still_matches_the_real_runs_when_present fails if these numbers drift from the real artifacts"
+ },
+ "runs": {
+  "run-a-delta": {
+   "baseline": "run-a",
+   "census": {
+    "files": 2,
+    "bytes": 378854
+   },
+   "known_files": 2,
+   "new_files": 0,
+   "known_families": 7,
+   "known_chunk_jobs": 8,
+   "actual_jobs": 10,
+   "meter": {
+    "stages": {
+     "extract": {
+      "output_tokens": 11190,
+      "total_tokens": 129511
+     },
+     "cluster": {
+      "output_tokens": 4260,
+      "total_tokens": 88272
+     },
+     "roles": {
+      "output_tokens": 50047,
+      "total_tokens": 584745
+     },
+     "suggest": {
+      "output_tokens": 3983,
+      "total_tokens": 62481
+     }
+    }
+   }
+  },
+  "run-b-delta": {
+   "baseline": "run-b",
+   "census": {
+    "files": 10,
+    "bytes": 79037
+   },
+   "known_files": 10,
+   "new_files": 0,
+   "known_families": 10,
+   "known_chunk_jobs": 25,
+   "actual_jobs": 13,
+   "meter": {
+    "stages": {
+     "extract": {
+      "output_tokens": 20352,
+      "total_tokens": 85235
+     },
+     "cluster": {
+      "output_tokens": 6551,
+      "total_tokens": 98413
+     },
+     "roles": {
+      "output_tokens": 71119,
+      "total_tokens": 745172
+     },
+     "suggest": {
+      "output_tokens": 2638,
+      "total_tokens": 46445
+     }
+    }
+   }
+  },
+  "run-a-delta3": {
+   "baseline": "run-a-delta2",
+   "census": {
+    "files": 14,
+    "bytes": 219718
+   },
+   "known_files": 5,
+   "new_files": 9,
+   "known_families": 11,
+   "known_chunk_jobs": 23,
+   "actual_jobs": 22,
+   "meter": {
+    "stages": {
+     "extract": {
+      "output_tokens": 24450,
+      "total_tokens": 238833
+     },
+     "cluster": {
+      "output_tokens": 11909,
+      "total_tokens": 91300
+     },
+     "roles": {
+      "output_tokens": 91123,
+      "total_tokens": 1064960
+     },
+     "suggest": {
+      "output_tokens": 1341,
+      "total_tokens": 40796
+     }
+    }
+   }
+  },
+  "run-a-delta2": {
+   "baseline": "run-a-delta",
+   "census": {
+    "files": 1199,
+    "bytes": 25230099
+   },
+   "known_files": 777,
+   "new_files": 422,
+   "known_families": 146,
+   "known_chunk_jobs": 180,
+   "actual_jobs": 217,
+   "meter": {
+    "stages": {
+     "extract": {
+      "output_tokens": 1326688,
+      "total_tokens": 13712663
+     },
+     "cluster": {
+      "output_tokens": 536222,
+      "total_tokens": 5000231
+     },
+     "roles": {
+      "output_tokens": 2435717,
+      "total_tokens": 18521956
+     },
+     "suggest": {
+      "output_tokens": 56918,
+      "total_tokens": 253597
+     }
+    }
+   }
+  }
+ }
+}

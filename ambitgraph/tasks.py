@@ -17,6 +17,8 @@ screen empty.
 import json
 from pathlib import Path
 
+from .explain import count_word
+
 _EMPTY = {"version": 1, "tasks": []}
 
 
@@ -89,12 +91,12 @@ def accepted_set_task(run: str, findings: list, created: str) -> dict:
         "pinned": True,
         "status": "open",
         "created": created,
-        # pluralizes "finding" only when n isn't exactly one
-        "title": f"Accepted recommendations — {run}: {n} finding"
-                 f"{'s' if n != 1 else ''} cleared for safe-merge",
+        # noun and verb agree with n: one finding is, any other count are
+        "title": f"Accepted recommendations — {run}: {n} "
+                 f"{count_word(n, 'finding', 'findings')} cleared for safe-merge",
         "summary": (f"Accept All ruled every open item accepted; {n} "
-                    f"duplicate-cluster finding{'s' if n != 1 else ''} "
-                    f"are now ratified and unmerged."),
+                    f"duplicate-cluster {count_word(n, 'finding', 'findings')} "
+                    f"{count_word(n, 'is', 'are')} now ratified and unmerged."),
         "items": items,
         "instruction": (
             "Nothing has been changed. Tell the IDE chat to take care of "
@@ -155,5 +157,6 @@ def mark_done(manifest: dict, task_id: str, at: str) -> dict:
             t["status"] = "done"   # mark this task done
             t["done_at"] = at   # record the completion timestamp
             return t
+    n_tasks = len(manifest["tasks"])   # n_tasks: count of tasks in the manifest
     raise ValueError(f"no task {task_id!r} in the manifest "
-                     f"({len(manifest['tasks'])} task(s) present)")   # count of tasks in the manifest
+                     f"({n_tasks} {count_word(n_tasks, 'task', 'tasks')} present)")

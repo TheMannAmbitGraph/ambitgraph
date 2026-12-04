@@ -1,0 +1,123 @@
+{
+ "units": [
+  {
+   "anchor": "app/helpers.py::shout",
+   "file": "app/helpers.py",
+   "hook": "shout",
+   "granularity": "component",
+   "role0": "structure_owner",
+   "hint": "helper function",
+   "ev": "Defines shout(value); imported and called as app.helpers.shout by app/main.py",
+   "similar_to": [
+    "app/main.py:run_report"
+   ]
+  },
+  {
+   "anchor": "app/main.py::run_report",
+   "file": "app/main.py",
+   "hook": "run_report",
+   "granularity": "component",
+   "role0": "filler",
+   "hint": "entry point / consumer of helper",
+   "ev": "Imports app.helpers and requests (unresolved); run_report folds app.helpers.shout over rows, consuming the helper module's exported function",
+   "similar_to": [
+    "app/helpers.py:shout"
+   ]
+  },
+  {
+   "anchor": "app/__init__.py::module docstring",
+   "file": "app/__init__.py",
+   "hook": "module docstring",
+   "granularity": "module",
+   "role0": "unclear",
+   "hint": "package init",
+   "ev": "Empty package marker file, only a docstring, no code defined or consumed",
+   "similar_to": []
+  },
+  {
+   "anchor": "js/util.js::fmtLabel, fmtCount (module.exports)",
+   "file": "js/util.js",
+   "hook": "fmtLabel, fmtCount (module.exports)",
+   "granularity": "module",
+   "role0": "structure_owner",
+   "hint": "shared JS helper module",
+   "ev": "Defines fmtLabel and fmtCount and exports both via module.exports; js/app.js requires this module by relative path and calls util.fmtLabel",
+   "similar_to": [
+    "app/helpers.py:shout (same pattern: shared helper module consumed by an entry file)"
+   ]
+  },
+  {
+   "anchor": "js/app.js::bootWidget",
+   "file": "js/app.js",
+   "hook": "bootWidget",
+   "granularity": "component",
+   "role0": "filler",
+   "hint": "widget boot function / consumer of helper module",
+   "ev": "require(\"./util\") then calls util.fmtLabel(el.title) inside bootWidget, consuming only one of the two exported functions (fmtCount unused)",
+   "similar_to": [
+    "js/util.js:fmtLabel"
+   ]
+  },
+  {
+   "anchor": "sql/001_init.sql::CREATE TABLE widgets",
+   "file": "sql/001_init.sql",
+   "hook": "CREATE TABLE widgets",
+   "granularity": "module",
+   "role0": "structure_owner",
+   "hint": "schema migration / table definition",
+   "ev": "Defines the widgets table schema (id INT PRIMARY KEY, label VARCHAR(64)); referenced by name in web/page.jsp's readSql/writeSql and web/report.jsp's dynamic SELECT * FROM <table>",
+   "similar_to": [
+    "web/page.jsp:readSql/writeSql",
+    "web/report.jsp:sql"
+   ]
+  },
+  {
+   "anchor": "web/shared.jsp::renderHeader",
+   "file": "web/shared.jsp",
+   "hook": "renderHeader",
+   "granularity": "component",
+   "role0": "structure_owner",
+   "hint": "shared JSP include / markup emitter",
+   "ev": "JSP declaration block (<%! %>) defining renderHeader(String title), a reusable markup-emitting method meant to be pulled in via <%@ include %>",
+   "similar_to": [
+    "app/helpers.py:shout",
+    "js/util.js:fmtLabel"
+   ]
+  },
+  {
+   "anchor": "web/page.jsp::<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>",
+   "file": "web/page.jsp",
+   "hook": "<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>",
+   "granularity": "component",
+   "role0": "filler",
+   "hint": "JSP page consuming shared include + schema table + JS module",
+   "ev": "Includes shared.jsp then invokes renderHeader(\"Widgets\"); also references two <script> tags (one resolvable to js/app.js, one to a missing file) and embeds SQL strings targeting the widgets table from sql/001_init.sql",
+   "similar_to": [
+    "web/shared.jsp:renderHeader",
+    "web/report.jsp"
+   ]
+  },
+  {
+   "anchor": "web/report.jsp::sql = \"SELECT * FROM \" + table",
+   "file": "web/report.jsp",
+   "hook": "sql = \"SELECT * FROM \" + table",
+   "granularity": "fragment",
+   "role0": "filler",
+   "hint": "dynamic SQL fragment referencing schema table",
+   "ev": "Builds a dynamic SQL string via string concatenation with a request parameter, targeting a table name resolved at runtime (structurally parallel to page.jsp's static SQL against the widgets table)",
+   "similar_to": [
+    "web/page.jsp:readSql/writeSql"
+   ]
+  }
+ ],
+ "covered": 9,
+ "uncovered": [],
+ "rejected": [],
+ "anchor_bindings": {
+  "exact": 9,
+  "case_insensitive_unique": 0,
+  "suffix_corroborated": 0,
+  "suffix_uncorroborated": 0,
+  "unresolved": 0
+ }
+}

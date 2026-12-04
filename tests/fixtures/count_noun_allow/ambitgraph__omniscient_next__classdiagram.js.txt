@@ -1,0 +1,4 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/omniscient_next/classdiagram.js.
+# path | the source text matched | CLASS | evidence
+ambitgraph/omniscient_next/classdiagram.js | numbers.keys_for_a_read + " of its keys | PARTITIVE | "1 of its keys": the keys of one record, named as the whole set
+ambitgraph/omniscient_next/classdiagram.js | k === 1 ? "base" : "base at this level" | NOTCOUNT | `k` the level of bases above the class (the loop runs k from neighbourhood.levels.length down to 1): level 1 is named "base" and every higher level "base at this level", and the number of that noun is chosen by row.more where the count is printed

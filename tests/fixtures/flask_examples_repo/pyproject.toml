@@ -1,0 +1,4 @@
+[project]
+name = "Flask"
+version = "1.0.0"
+description = "a self-hosting fixture: this project IS flask, not a consumer of it"

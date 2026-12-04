@@ -1,0 +1,358 @@
+{
+ "classes": [
+  {
+   "bases": [],
+   "decorators": [
+    "dataclass"
+   ],
+   "def_line": 57,
+   "fields": [
+    {
+     "line": 57,
+     "name": "v",
+     "type": "int"
+    },
+    {
+     "line": 57,
+     "name": "id",
+     "type": "str"
+    },
+    {
+     "line": 57,
+     "name": "edge_kind",
+     "type": "str"
+    },
+    {
+     "line": 57,
+     "name": "seat_a",
+     "type": "str"
+    },
+    {
+     "line": 57,
+     "name": "seat_b",
+     "type": "str"
+    },
+    {
+     "line": 57,
+     "name": "state",
+     "type": "str"
+    },
+    {
+     "line": 57,
+     "name": "ts",
+     "type": "str"
+    },
+    {
+     "line": 57,
+     "name": "set_by",
+     "type": "str"
+    }
+   ],
+   "methods": [],
+   "name": "EdgeEvent",
+   "unit": "app/events.py"
+  }
+ ],
+ "coverage": {
+  "blind": {},
+  "bounds": {
+   "functions_over_bound": 0,
+   "max_nodes_per_function": 400
+  },
+  "languages_present": {
+   "py": 2
+  },
+  "languages_shaped": [
+   "py"
+  ]
+ },
+ "generated": "derived by parsing this repository, not typed by hand",
+ "shapes": [
+  {
+   "calls": [
+    {
+     "kind": "name",
+     "line": 158,
+     "name": "list"
+    },
+    {
+     "kind": "name",
+     "line": 164,
+     "name": "join"
+    },
+    {
+     "kind": "name",
+     "line": 164,
+     "name": "split"
+    },
+    {
+     "kind": "name",
+     "line": 165,
+     "name": "append"
+    },
+    {
+     "kind": "name",
+     "line": 165,
+     "name": "setdefault"
+    },
+    {
+     "kind": "name",
+     "line": 167,
+     "name": "items"
+    },
+    {
+     "kind": "name",
+     "line": 168,
+     "name": "len"
+    },
+    {
+     "kind": "name",
+     "line": 173,
+     "name": "len"
+    },
+    {
+     "kind": "name",
+     "line": 173,
+     "name": "split"
+    },
+    {
+     "kind": "name",
+     "line": 176,
+     "name": "append"
+    }
+   ],
+   "counts": {
+    "branches": 2,
+    "depth": 5,
+    "exits": 1,
+    "loops": 4,
+    "raises": 0,
+    "statements": 20
+   },
+   "def_line": 138,
+   "flow": [
+    {
+     "kind": "step",
+     "line": 157,
+     "text": "labels = {}"
+    },
+    {
+     "kind": "step",
+     "line": 158,
+     "text": "unresolved = list(uids)"
+    },
+    {
+     "kind": "step",
+     "line": 159,
+     "text": "segments_shown = 1"
+    },
+    {
+     "body": [
+      {
+       "kind": "step",
+       "line": 162,
+       "text": "owners_by_tail = {}"
+      },
+      {
+       "body": [
+        {
+         "kind": "step",
+         "line": 164,
+         "text": "tail =\u2026"
+        },
+        {
+         "kind": "step",
+         "line": 165,
+         "text": "owners_by_tail.setdefault(tail,\u2026"
+        }
+       ],
+       "kind": "loop",
+       "line": 163,
+       "loop": "for",
+       "text": "for uid in unresolved"
+      },
+      {
+       "kind": "step",
+       "line": 166,
+       "text": "contested = []"
+      },
+      {
+       "body": [
+        {
+         "kind": "branch",
+         "line": 168,
+         "no": [],
+         "text": "len(owners) == 1",
+         "yes": [
+          {
+           "kind": "step",
+           "line": 169,
+           "text": "labels[owners[0]] = tail"
+          },
+          {
+           "kind": "jump",
+           "line": 170,
+           "text": "next round of the loop"
+          }
+         ]
+        },
+        {
+         "body": [
+          {
+           "kind": "branch",
+           "line": 173,
+           "no": [
+            {
+             "kind": "step",
+             "line": 176,
+             "text": "contested.append(uid)"
+            }
+           ],
+           "text": "len(uid.split(\"/\")) <= segments_shown",
+           "yes": [
+            {
+             "kind": "step",
+             "line": 174,
+             "text": "labels[uid] = uid"
+            }
+           ]
+          }
+         ],
+         "kind": "loop",
+         "line": 171,
+         "loop": "for",
+         "text": "for uid in owners"
+        }
+       ],
+       "kind": "loop",
+       "line": 167,
+       "loop": "for",
+       "text": "for tail, owners in owners_by_tail.items()"
+      },
+      {
+       "kind": "step",
+       "line": 177,
+       "text": "unresolved = contested"
+      },
+      {
+       "kind": "step",
+       "line": 178,
+       "text": "segments_shown += 1"
+      }
+     ],
+     "kind": "loop",
+     "line": 160,
+     "loop": "while",
+     "text": "while unresolved"
+    },
+    {
+     "kind": "exit",
+     "line": 179,
+     "text": "return labels"
+    }
+   ],
+   "name": "_distinguishing_labels",
+   "recursive": false,
+   "unit": "ambitgraph/omniscient_next/__init__.py",
+   "values": [
+    {
+     "leaves": false,
+     "name": "contested",
+     "read": [
+      176,
+      177
+     ],
+     "set": [
+      166
+     ]
+    },
+    {
+     "leaves": true,
+     "name": "labels",
+     "read": [
+      169,
+      174,
+      179
+     ],
+     "set": [
+      157
+     ]
+    },
+    {
+     "leaves": false,
+     "name": "owners",
+     "read": [
+      168,
+      169,
+      171
+     ],
+     "set": [
+      167
+     ]
+    },
+    {
+     "leaves": false,
+     "name": "owners_by_tail",
+     "read": [
+      165,
+      167
+     ],
+     "set": [
+      162
+     ]
+    },
+    {
+     "leaves": false,
+     "name": "segments_shown",
+     "read": [
+      164,
+      173
+     ],
+     "set": [
+      159,
+      178
+     ]
+    },
+    {
+     "leaves": false,
+     "name": "tail",
+     "read": [
+      165,
+      169
+     ],
+     "set": [
+      164,
+      167
+     ]
+    },
+    {
+     "leaves": false,
+     "name": "uid",
+     "read": [
+      164,
+      165,
+      173,
+      174,
+      176
+     ],
+     "set": [
+      163,
+      171
+     ]
+    },
+    {
+     "leaves": false,
+     "name": "unresolved",
+     "read": [
+      160,
+      163
+     ],
+     "set": [
+      158,
+      177
+     ]
+    }
+   ]
+  }
+ ]
+}

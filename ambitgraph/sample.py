@@ -5,7 +5,7 @@ in the same copy-pasted `build_summary`, so the anchor-window shingles clear
 the Jaccard threshold as a cross-site cluster.
 
 Lives IN the package (not tools/) so `ambit demo` can generate it from an
-installed wheel. `tools/sample_repo.py` re-exports this. The stranger test
+installed wheel. The stranger test
 and the demo kit both point a newcomer's first scan here: the scan
 must FIND something real to ratify and merge, or the walk-through demos
 nothing. Deterministic: same bytes every run (no timestamps, no randomness).

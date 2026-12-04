@@ -1,0 +1,2 @@
+﻿-- Totals the phone number for one order.
+-- Totals the phone number for the active tenant.

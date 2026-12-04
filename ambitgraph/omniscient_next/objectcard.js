@@ -253,9 +253,9 @@ const ObjectCard = (() => {
     // how many fields or values the card lists
     const cap = capped ? CARD_CAP : Infinity;
     // the line saying how many of a list the cap left out, when it left any
-    const more = (total, noun) => {
+    const more = (total, one, many) => {
       if (total > cap) {
-        rows.push(line("oc-more", 10.5, "+" + countNoun(total - cap, "more " + noun, "more " + noun + "s")));
+        rows.push(line("oc-more", 10.5, "+" + countNoun(total - cap, "more " + one, "more " + many)));
       }
     };
     if (objRow.kind === "record") {
@@ -263,18 +263,18 @@ const ObjectCard = (() => {
       // a field's kind only where every place that builds the record agrees
       // on one; none is claimed otherwise
       fields.slice(0, cap).forEach(field => rows.push(...memberRows(field.name, field.seen_as || "", width)));
-      more(fields.length, "field");
+      more(fields.length, "field", "fields");
       rows.push(line("oc-badge", 9.5, recordCounts(objRow)));
       return rows;
     }
     if (objRow.values) {
-      const noun = objRow.kind === "enum" ? "member" : "value";
+      const enumeration = objRow.kind === "enum";
       // each value written out whole, in the monospaced ink a member's name
       // is drawn in (a field row's two classes)
       objRow.values.slice(0, cap).forEach(value => rows.push(line("oc-field oc-mono", 11, value)));
-      more(objRow.values.length, noun);
-      const counted = objRow.kind === "enum" ? "member" : "allowed value";
-      rows.push(line("oc-badge", 9.5, countNoun(objRow.values.length, counted, counted + "s")));
+      more(objRow.values.length, ...(enumeration ? ["member", "members"] : ["value", "values"]));
+      rows.push(line("oc-badge", 9.5, countNoun(objRow.values.length,
+        ...(enumeration ? ["member", "members"] : ["allowed value", "allowed values"]))));
       return rows;
     }
     // a subclass's dispositions take the inherited line's place when asked for and measured
@@ -295,7 +295,7 @@ const ObjectCard = (() => {
     // each field by its access word, its name and its optional mark, then its type
     fields.slice(0, cap).forEach(field => rows.push(...memberRows(
       memberName(field, field.name) + (field.optional ? "?" : ""), field.type || "", width)));
-    more(fields.length, "field");
+    more(fields.length, "field", "fields");
     // a subclass's dispositions take the inherited line's place, never sit beside it
     if (delta) {
       rows.push(...deltaRows(objRow, width, capped, options.outside, fileOf));
@@ -515,7 +515,7 @@ const ObjectCard = (() => {
     // each base by name, with the class it is a base of when that is another class
     const named = outside.map(base => base.name + (base.via ? ", a base of " + base.via + "," : ""));
     // the sentence: the named bases joined by "; ", then "is" or "are", then the shared tail
-    return "What it adds is unknown: " + named.join("; ") + (outside.length === 1 ? " is" : " are") + tail;
+    return "What it adds is unknown: " + named.join("; ") + countWord(outside.length, " is", " are") + tail;
   }
 
   /* A member's name as the card shows it: a private or protected member of a

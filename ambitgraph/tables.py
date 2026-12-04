@@ -33,6 +33,7 @@ import re
 from pathlib import Path
 
 from . import symbols as sym
+from .explain import count_word
 
 # ---------------------------------------------------------------------
 # coverage.blind
@@ -78,7 +79,7 @@ def comment_unclosed_blind_sentence(files: list) -> str:
     ordered = sorted(files)
     count = len(ordered)
     return (
-        f"{COMMENT_UNCLOSED_SENTENCE_PREFIX}{count} file{'' if count == 1 else 's'}, "
+        f"{COMMENT_UNCLOSED_SENTENCE_PREFIX}{count} {count_word(count, 'file', 'files')}, "
         "so no table statement after its opener was read there -- to the end "
         "of the file, or of the JSP code span that holds it. The files are "
         f"listed in coverage.comment_unclosed_files; the first is {ordered[0]}."
@@ -104,7 +105,7 @@ def string_unclosed_blind_sentence(files: list) -> str:
     ordered = sorted(files)
     count = len(ordered)
     return (
-        f"{STRING_UNCLOSED_SENTENCE_PREFIX}{count} file{'' if count == 1 else 's'}, "
+        f"{STRING_UNCLOSED_SENTENCE_PREFIX}{count} {count_word(count, 'file', 'files')}, "
         "so the text after its opener was read without knowing where the string "
         "ends -- blanked to the end of the file, or read as though the form were "
         "not there -- and a table statement after it may be missed or misread. "
@@ -137,8 +138,8 @@ def string_reader_declined_blind_sentence(declines: dict) -> str:
     place_count = sum(len(declines[uid]) for uid in ordered)   # uid: one listed file
     return (
         f"{STRING_READER_DECLINED_SENTENCE_PREFIX}{file_count} "
-        f"file{'' if file_count == 1 else 's'} ({place_count} "
-        f"place{'' if place_count == 1 else 's'}), so each such string was read "
+        f"{count_word(file_count, 'file', 'files')} ({place_count} "
+        f"{count_word(place_count, 'place', 'places')}), so each such string was read "
         "as the same form with no hole, to its own closer (one with no closer at "
         "all may instead be read as though the form were not there) -- a table "
         "statement inside it, or after it, may be missed or misread. The files "
@@ -392,11 +393,12 @@ def reconcile_table_totals(tables_indexed: int, table_index: dict) -> None:
     @param table_index: the table index actually built (dict)
     @raises ValueError: when tables_indexed does not equal len(table_index)
     """
-    if tables_indexed != len(table_index):
+    n_entries = len(table_index)
+    if tables_indexed != n_entries:
         raise ValueError(
             f"table totals do not reconcile: tables_indexed="
-            f"{tables_indexed} but table_index has {len(table_index)} "
-            f"entries")
+            f"{tables_indexed} but table_index has {n_entries} "
+            f"{count_word(n_entries, 'entry', 'entries')}")
 
 
 # Not called by this module's own artifact, which emits per-site rows only;

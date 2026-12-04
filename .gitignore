@@ -1,0 +1,18 @@
+# runtime artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+scans/
+*.log
+# a folder literally named %TEMP%, which a command writes when it is handed that variable unexpanded
+%TEMP%/
+
+# never commit scanned-repo mirrors or customer data
+input/
+mirrors/
+results/private/
+dist/
+build/
+*.egg-info/
+ambit-demo/

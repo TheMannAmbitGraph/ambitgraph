@@ -192,8 +192,8 @@ def extract(files, model):
     )
 
 
-# "backend/app/main.py" is present in the full-stack-fastapi-template, so it
-# is included as a known entry-point path.
+# A full-stack FastAPI project layout keeps its app at "backend/app/main.py",
+# so it is included as a known entry-point path.
 ENTRY_POINTS = (
     ("main.py", ""), ("app/main.py", ""), ("backend/app/main.py", ""),
 )

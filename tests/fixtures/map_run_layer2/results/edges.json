@@ -1,0 +1,139 @@
+{
+ "v": 1,
+ "generated_at": "2026-08-25T01:58:45Z",
+ "instrument": {
+  "name": "ambitgraph.edges",
+  "version": "0.1.0"
+ },
+ "engine": "ambitgraph 0.1.0",
+ "config_hash": "sha1:8a95c4d091bc",
+ "stale_after_hours": 48,
+ "coverage": {
+  "parsed": [
+   "*.cjs",
+   "*.java",
+   "*.js",
+   "*.jsp",
+   "*.jspf",
+   "*.jsx",
+   "*.mjs",
+   "*.py",
+   "*.ts",
+   "*.tsx"
+  ],
+  "skipped": [
+   {
+    "glob": "*.sql",
+    "reason": "no include/call grammar in v1"
+   }
+  ],
+  "blind": [
+   "call sites are read for the JSP/Java namespace only; a Python or JavaScript unit showing 0 calls has not been looked at, and that is not the same as uncalled.",
+   "a CREATE TABLE statement inside a test fixture or a documentation code block would admit a name -- a plain text scanner has the identical property."
+  ],
+  "ambiguous_names": 0,
+  "ambiguous_sample": [],
+  "unvalidated_names": 0
+ },
+ "inversion_contract": "Inversion contract, v1. included_by[t] = [e.src_file for e in includes if e.target_file == t and e.resolved]. referenced_by[t] likewise over references. called_by[t] = [(e.caller_unit, e.n_sites) for e in calls if e.callee_unit == t], conventionally sorted by n_sites descending then caller. inbound[u] = len(included_by[u]) + len(called_by[u]) + len(referenced_by[u]), counting only resolved: true edges. A consumer that computes anything else is not computing this contract.",
+ "includes": [
+  {
+   "src_file": "app/main.py",
+   "target_file": "app/helpers.py",
+   "kind": "import",
+   "line": 2,
+   "resolved": true
+  },
+  {
+   "src_file": "app/main.py",
+   "target_file": "requests",
+   "kind": "import",
+   "line": 3,
+   "resolved": false
+  },
+  {
+   "src_file": "js/app.js",
+   "target_file": "js/util.js",
+   "kind": "require",
+   "line": 2,
+   "resolved": true
+  },
+  {
+   "src_file": "web/page.jsp",
+   "target_file": "web/shared.jsp",
+   "kind": "static",
+   "line": 1,
+   "resolved": true
+  }
+ ],
+ "references": [],
+ "calls": [
+  {
+   "caller_unit": "web/page.jsp",
+   "callee_unit": "web/shared.jsp",
+   "n_sites": 1,
+   "first_site": 8,
+   "via_symbols": [
+    "renderHeader"
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "unit": "sql/001_init.sql",
+   "table": "widgets",
+   "op": "ddl",
+   "site": 2
+  },
+  {
+   "unit": "web/page.jsp",
+   "table": "widgets",
+   "op": "read",
+   "site": 5
+  },
+  {
+   "unit": "web/page.jsp",
+   "table": "widgets",
+   "op": "write",
+   "site": 6
+  },
+  {
+   "unit": "web/report.jsp",
+   "op": "unknown",
+   "site": 3
+  }
+ ],
+ "inbound": {
+  "app/__init__.py": 0,
+  "app/helpers.py": 1,
+  "app/main.py": 0,
+  "js/app.js": 0,
+  "js/util.js": 1,
+  "sql/001_init.sql": 0,
+  "web/page.jsp": 0,
+  "web/report.jsp": 0,
+  "web/shared.jsp": 2
+ },
+ "table_index": {
+  "widgets": {
+   "ddl_owners": [
+    "sql/001_init.sql"
+   ],
+   "readers": 1,
+   "writers": 1
+  }
+ },
+ "caps": {
+  "calls_per_unit": 40,
+  "units_capped": 0,
+  "via_symbols_per_edge": 8
+ },
+ "totals": {
+  "includes": 4,
+  "references": 0,
+  "calls": 1,
+  "tables": 4,
+  "unresolved_includes": 1,
+  "tables_indexed": 1
+ }
+}

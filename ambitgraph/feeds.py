@@ -18,6 +18,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .explain import count_word
+
 # A feed is a small ops snapshot. Anything bigger is some other artifact
 # arriving by mistake, and rendering it would blow the page-weight budget
 # — refused at block scope, size named.
@@ -71,7 +73,7 @@ def _read_one(raw_path: str, base_dir: Path, stale_after) -> dict:
     if size > FEED_MAX_BYTES:
         return _verdict(
             "unreadable",
-            f"the feed file is {size} bytes — over the {FEED_MAX_BYTES}"
+            f"the feed file is {size} {count_word(size, 'byte', 'bytes')} — over the {FEED_MAX_BYTES}"
             f"-byte cap a feed snapshot may occupy", path=p)
     try:
         data = json.loads(p.read_text(encoding="utf-8"))  # reads, then parses the text as JSON
@@ -130,14 +132,15 @@ def _read_one(raw_path: str, base_dir: Path, stale_after) -> dict:
         mins = int(-age)                      # mins: the future stamp's distance, in whole minutes
         return _verdict(
             "stale",
-            f"stamped {mins} minute{'s' if mins != 1 else ''} in the "
+            f"stamped {mins} {count_word(mins, 'minute', 'minutes')} in the "
             f"future — this feed's clock disagrees with this machine's",
             generated_at=gen, age_minutes=0, data=data, path=p)
     age_minutes = max(0, int(age))        # floors a tolerated small future-skew age to zero
     if stale_after is not None and age > stale_after:
         return _verdict(
             "stale",
-            f"generated {age_minutes} minutes ago — older than the "
+            f"generated {age_minutes} "
+            f"{count_word(age_minutes, 'minute', 'minutes')} ago — older than the "
             f"declared {stale_after}-minute window",
             generated_at=gen, age_minutes=age_minutes, data=data, path=p)
     return _verdict("fresh", generated_at=gen, age_minutes=age_minutes,

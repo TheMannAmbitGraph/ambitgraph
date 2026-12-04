@@ -1,0 +1,55 @@
+<%@ page contentType="text/html" %>
+<%!
+    /** Adds two numbers together. Returns the sum. */
+    public static String f(int a) {
+        return String.valueOf(a);
+    }
+
+    public String caller() {
+        foo(1, 2);
+        return "unused";
+    }
+
+    public return callback() {
+        return null;
+    }
+
+    /**
+     * Builds a greeting.
+     */
+
+    public String greet(String name) {
+        return "hi " + name;
+    }
+
+    public String wrapped(String a,
+                          String b,
+                          String c) {
+        return a + b + c;
+    }
+
+    public String neverBalances(String a,
+                                String b,
+                                String c,
+                                String d,
+                                String e,
+                                String f2,
+                                String g,
+                                String h,
+                                String i,
+                                String j,
+                                String k,
+                                String l) {
+        return "";
+    }
+
+    class Foo {
+        int x;
+    }
+%>
+<%
+    // scriptlet: a method-shaped line here must NOT become a symbol
+    public String scriptletMethod(int z) {
+        return "nope";
+    }
+%>

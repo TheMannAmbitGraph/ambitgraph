@@ -1,0 +1,9 @@
+<%--
+    A comment containing what looks like a method:
+    public String hidden(int x) { return null; }
+--%>
+<%!
+    public String real(int x) {
+        return "ok";
+    }
+%>

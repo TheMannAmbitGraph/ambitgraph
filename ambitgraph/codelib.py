@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import __version__
 from . import langs
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from .inventory import unknown_coverage_bounds
 from .symbols import (ENTRY_OBJECT_KINDS, NON_TYPE_ENTRY_KINDS, _norm_webroot,
                       _web_xml_rel_path)
@@ -864,15 +865,16 @@ def reconcile_totals(payload: dict, *,
     seen_ids = Counter(u["id"] for u in units)
     colliding = sorted(uid for uid, count in seen_ids.items() if count > 1)
     if colliding:
+        id_word = count_word(len(colliding), "id", "ids")   # agrees with the count
         if source_ids_by_export_id:
             detail = {c: source_ids_by_export_id.get(c, []) for c in colliding}
             raise ExportError(
                 f"codelib export has {len(colliding)} colliding unit "
-                f"id(s) after webroot stripping -- two different source "
+                f"{id_word} after webroot stripping -- two different source "
                 f"files would alias onto the same id, never resolved "
                 f"silently: {detail!r}")
         raise ExportError(
-            f"codelib export has {len(colliding)} colliding unit id(s) "
+            f"codelib export has {len(colliding)} colliding unit {id_word} "
             f"after webroot stripping -- two different source files "
             f"would alias onto the same id, never resolved silently: "
             f"{colliding!r}")

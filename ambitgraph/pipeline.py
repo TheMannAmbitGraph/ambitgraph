@@ -18,6 +18,7 @@ from . import (architecture, edges, emit, engine_identity, explain_stage,
 from .duplication import build_duplication
 from .harvest import harvest_cluster_delta, merge_assign_delta, merge_roles_delta
 from .config import ScanConfig
+from .explain import count_word
 from .inventory import batch_manifest, carried_coverage_bounds, read_inventory
 from .report import queue_units
 from .shell_word import shell_word
@@ -299,7 +300,7 @@ def _capture_needs_rebuild(out: Path, bounds: dict) -> bool:
 
 def _files(count: int) -> str:
     """`file` or `files`, so a count printed into a sentence agrees with it."""
-    return "file" if count == 1 else "files"
+    return count_word(count, "file", "files")
 
 
 #: Distinguishes "no fingerprint was passed" from a passed None, which is a

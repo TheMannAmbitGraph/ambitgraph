@@ -1,0 +1,11 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/shell.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/shell.py | {esc(n_carried)} of your rulings | PARTITIVE | "1 of your rulings carried over": the reader's rulings, named as the whole set
+ambitgraph/shell.py | {fmt(ne)} edges | FLOOR2 | `if nr and nd and nn:` the re-sum is drawn only when resolved and dangling edges are each one or more, so edges (resolved + dangling) are two or more
+ambitgraph/shell.py | {fmt(delegation["units_total"])} units. | FLOOR2 | `if nr and nd and nn:` the re-sum is drawn only when all three populations are one or more, so units (edges + none) are three or more
+ambitgraph/shell.py | of {fmt(len(owners))} owners | FLOOR2 | `if len(owners) > owner_cap:` the note is drawn only past the owner cap, _OWNERS_CAP = 40, so owners are 41 or more
+ambitgraph/shell.py | of {fmt(delegation["n_resolved"])} resolved edges | FLOOR2 | `if len(owners) > owner_cap:` past the cap of 40 owners, and delegation_of lists an owner only with one or more resolved dependents, so resolved edges are 41 or more
+ambitgraph/shell.py | {len(real)} findings — the full list | FLOOR2 | `elif len(real) > _FINDINGS_CAP:` the note is drawn only past the findings cap, _FINDINGS_CAP = 30
+ambitgraph/shell.py | {len(residue)} consolidation residue rows | FLOOR2 | `len(residue) > _RESIDUE_CAP` the note is drawn only past the residue cap, _RESIDUE_CAP = 10
+ambitgraph/shell.py | {len(fams)} families | FLOOR2 | `if len(fams) > _FAMILIES_CAP:` the note is drawn only past the families cap, _FAMILIES_CAP = 60
+ambitgraph/shell.py | " · all runs" if n_runs > 1 else "" | STATEMENTS | the scope note "all runs" is drawn only when more than one run is listed; no word in it changes its number

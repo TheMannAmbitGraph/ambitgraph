@@ -97,6 +97,12 @@ class ScanConfig:
     families: list = field(default_factory=list)
     groups: dict = field(
         default_factory=lambda: {"mode": "dirname", "collapse_depth": 3})
+    # folder names that mark a scripts folder beyond the built-in scripts,
+    # bin and tools (families.py), e.g. ["lantern"]. Matched like those:
+    # against any directory segment of a file's path, in any case, never its
+    # own name. Read by the page's family rule from scan.json; outside
+    # config_hash and the reuse keys, since it changes no measured result.
+    script_dirs: list = field(default_factory=list)
 
     # Deterministic edges. All defaults are
     # empty or inert: a config declaring none of these produces no
@@ -175,6 +181,7 @@ class ScanConfig:
         # on every load so an empty-but-wrong-shaped value can never slip
         # through by being falsy.
         cfg.families = _validate_families(cfg.families)
+        cfg.script_dirs = _validate_folder_names("script_dirs", cfg.script_dirs)
         # Same unconditional-typed-at-load discipline for
         # webroot/asset_roots/asset_exclude/edge_calls_cap.
         cfg.webroot = _validate_webroot(cfg.webroot)
@@ -340,6 +347,26 @@ def _validate_str_list(name: str, value) -> list:
         raise ValueError(
             f"{name} must be a list of strings, got {type(value).__name__}")
     return list(value)
+
+
+def _validate_folder_names(name: str, value) -> list:
+    """Return a list of single folder names, or refuse it naming the key.
+    Logic: the shared list-of-strings check first, then each entry must be
+    a non-blank name with no "/" or "\\" -- a path can never equal one
+    directory segment, so it would be a rule that silently never matches.
+
+    @param name: the config key, for the refusal message (str)
+    @param value: the configured value (any)
+    @return: the names, as given (list of str)
+    @raises ValueError: when the value is not a list of such names
+    """
+    out = _validate_str_list(name, value)
+    bad = [v for v in out if not v.strip() or "/" in v or "\\" in v]
+    if bad:
+        raise ValueError(
+            f"{name} must be folder names, one directory segment each, "
+            f"with no '/' or '\\' and none blank -- got {bad!r}")
+    return out
 
 
 def _validate_asset_path_list(name: str, value, webroot: str) -> list:

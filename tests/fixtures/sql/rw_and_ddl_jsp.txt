@@ -1,0 +1,15 @@
+<%!
+    public void ensure() {
+        String ddl = "CREATE TABLE IF NOT EXISTS combo_table (id INT)";
+    }
+
+    public String read() {
+        String sql = "SELECT * FROM combo_table";
+        return sql;
+    }
+
+    public String write() {
+        String sql = "INSERT INTO combo_table (id) VALUES (1)";
+        return sql;
+    }
+%>

@@ -1,0 +1,82 @@
+# An invented sample scan configuration, in the shape the door tests need:
+# every folder, glob, file, call name and number below is made up for the
+# tests and describes no real code base. It is loaded as written, so a
+# validator change that refuses any of its shapes fails here rather than on
+# a user's configuration.
+#
+# A webapp plus an attic tree beside it. The scan root is the repository
+# root so the attic tree joins; the webroot is declared so unit ids are
+# webroot-relative for the webapp and repo-relative for the attic.
+webroot: "webapp"
+include_globs: ["webapp/**", "attic/**"]
+asset_roots: ["static/"]        # webroot-RELATIVE (the URL path the src= attribute names), unlike every other match key
+asset_exclude: ["static/thirdparty/**"]
+
+# A cap above the 400,000-byte default, so a large page is admitted rather
+# than silently dropped; a minified bundle still stays a DECLARED skip via
+# the minified heuristic, named in the artifact at _ambit.coverage.bounds ->
+# the skip_minified bound -> excluded_files.
+max_file_bytes: 600000
+
+families:
+  - {name: attic,   label: "Attic",            match: ["attic/**"]}
+  - {name: sql,     label: "SQL & schema",     match: ["webapp/WEB-INF/schema/**", "webapp/WEB-INF/**/*.sql"]}
+  - {name: js,      label: "JS modules",       match: ["webapp/static/**"]}
+  - {name: helper,  label: "Helpers",          match: ["webapp/WEB-INF/gatekeeping/**"]}
+  - {name: report,  label: "Reports",          match: ["**/report-*.jsp"]}
+  - {name: page,    label: "Pages",            match: ["webapp/**"]}
+# The scanner's group_for collapses attic/ at two segments and
+# WEB-INF/gatekeeping/ at three; declared here, never hardcoded in the engine.
+# collapse_depth 99 = no general collapse, matching the full-dirname default;
+groups: {mode: "dirname", collapse_depth: 99, overrides: {"attic/": 2, "WEB-INF/gatekeeping/": 3}}
+
+# The pattern engine: base credentials by argument-agnostic NEGATED-REFUSAL
+# pattern (a negated call whose refusal branch reaches 4xx/redirect). The
+# interim `contains:` rules survive only for the three labels the pattern
+# engine does not decompose (admin via include, owner, session). Routedness
+# (web.xml + route rules) is applied BEFORE any of these.
+access_gates:
+  - {label: keycard,  negated_call: "isGatekept"}
+  - {label: bearer,   negated_call: "bearerKeyMatches"}
+  - {label: bearer,   negated_call: "java.security.MessageDigest.isEqual"}
+  - {label: admin,    contains: "gatekeeping/staff-check.jsp"}
+  - {label: owner,    contains: "isPlotOwner("}
+  - {label: session,  contains: "session.getAttribute(\"visitorId\")"}
+access_gate_default: public
+
+# The inline bearer idiom -- a constant-time compare
+# of the Authorization header against an env secret IS a bearer door even with
+# no named helper.
+bearer_idiom:
+  compare_call: "MessageDigest.isEqual("
+  env_call: "getenv("
+
+# ---- The door-list schema. Qualifiers are the sample's own call names; the
+# include gate maps entry-turnstile.jsp to its includers' door list plus the
+# write-side guard refinement. Nothing here is an expression. ----
+qualifiers:
+  - {tag: origin, call: "refererIsLocal("}
+  - {tag: csrf,   call: "guardForm("}
+  - {tag: post,   method_equals: "POST"}
+  - {tag: inPod,  call: "inPod(", capture_scope: true}
+
+include_gates:
+  - include: "gatekeeping/entry-turnstile.jsp"
+    doors: ["bearer", "keycard"]
+    refinements:
+      - "write-side guard: POST/PUT/DELETE/PATCH additionally require CSRF-or-same-origin"
+  # pod-scope-narrower.jsp is included AFTER entry-turnstile (its own contract) and
+  # narrows by a inPod scope the PAGE names -- a refinement on the inherited
+  # doors, never a door of its own.
+  - include: "gatekeeping/pod-scope-narrower.jsp"
+    doors: []
+    refinements:
+      - "scope-restricted via pod-scope-narrower -- the inPod scope is named in the page"
+
+routes:
+  - {match: "webapp/WEB-INF/**", url: null}
+  - {match: "attic/**",        url: null}
+  - {match: "webapp/**/*.jsp",   url: "/{path}"}
+
+edge_calls_cap: 40
+stale_after_hours: 48

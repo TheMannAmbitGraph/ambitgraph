@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- deployment descriptor of the webroot sample: one denied page -->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                      https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+  version="6.0">
+    <!-- one constraint: the console page is closed to every caller -->
+    <security-constraint>
+        <display-name>Console page lock</display-name>
+        <web-resource-collection>
+            <web-resource-name>Console page</web-resource-name>
+            <url-pattern>/admin.jsp</url-pattern>
+        </web-resource-collection>
+        <!-- an auth-constraint naming no role admits nobody -->
+        <auth-constraint/>
+    </security-constraint>
+</web-app>

@@ -13,7 +13,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from .config import ScanConfig
-from .explain import DOC_EXTENSIONS
+from .explain import DOC_EXTENSIONS, count_word
 
 # Secret-shaped FILES are kept out of the manifest entirely: the extraction
 # agent only ever reads the paths the manifest lists, so a repo's .env,
@@ -194,7 +194,8 @@ _BOUND_SPECS = (
     ("max_file_bytes", "too_large", "config-bound",
      lambda cfg: cfg.max_file_bytes, lambda cfg: True,
      lambda cfg, active:
-         f"files larger than {cfg.max_file_bytes} bytes are excluded"),
+         f"files larger than {cfg.max_file_bytes} "
+         f"{count_word(cfg.max_file_bytes, 'byte', 'bytes')} are excluded"),
     ("skip_minified", "minified", "config-bound",
      lambda cfg: cfg.skip_minified, lambda cfg: cfg.skip_minified,
      lambda cfg, active:

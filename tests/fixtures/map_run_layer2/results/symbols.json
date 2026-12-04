@@ -1,0 +1,233 @@
+{
+ "v": 1,
+ "generated_at": "2026-08-25T01:58:45Z",
+ "instrument": {
+  "name": "ambitgraph.symbols",
+  "version": "0.1.0"
+ },
+ "engine": "ambitgraph 0.1.0",
+ "config_hash": "sha1:8a95c4d091bc",
+ "stale_after_hours": 48,
+ "coverage": {
+  "parsed": [
+   "*.cjs",
+   "*.java",
+   "*.js",
+   "*.jsp",
+   "*.jspf",
+   "*.jsx",
+   "*.mjs",
+   "*.py",
+   "*.sh",
+   "*.sql",
+   "*.ts",
+   "*.tsx"
+  ],
+  "skipped": [],
+  "blind": [
+   "Java declarations inside JSP scriptlet blocks (<% %>) are not read \u2014 only <%! %> declaration blocks, which are the only place a JSP may declare a method.",
+   "Arrow-function assignments, class methods, and TypeScript type-only declarations are not read in v1.",
+   "Python defs nested inside functions or class bodies are not read in v1.",
+   "A symbol whose name is built at runtime is invisible to static reading."
+  ]
+ },
+ "files": [
+  {
+   "uid": "app/__init__.py",
+   "sha1": "d850fae5df15",
+   "bytes": 58,
+   "lines": 2,
+   "lang": "py",
+   "family": null,
+   "group": "app",
+   "desc": "Fixture package for the ambit_map join-spine tests.",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": []
+  },
+  {
+   "uid": "app/helpers.py",
+   "sha1": "ede4f4642e12",
+   "bytes": 118,
+   "lines": 7,
+   "lang": "py",
+   "family": null,
+   "group": "app",
+   "desc": "Helpers the entry point imports.",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": [
+    {
+     "name": "shout",
+     "kind": "function",
+     "signature": "def shout(value)",
+     "line": 4,
+     "doc": "Uppercase a value.",
+     "visibility": "module"
+    }
+   ]
+  },
+  {
+   "uid": "app/main.py",
+   "sha1": "9569502f10c2",
+   "bytes": 210,
+   "lines": 9,
+   "lang": "py",
+   "family": null,
+   "group": "app",
+   "desc": "Entry point: one import that resolves, one that never will.",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": [
+    {
+     "name": "run_report",
+     "kind": "function",
+     "signature": "def run_report(rows)",
+     "line": 6,
+     "doc": "Fold the helper over rows.",
+     "visibility": "module"
+    }
+   ]
+  },
+  {
+   "uid": "js/app.js",
+   "sha1": "70985b24a026",
+   "bytes": 139,
+   "lines": 6,
+   "lang": "js",
+   "family": null,
+   "group": "js",
+   "desc": "Requires a sibling module by relative path.",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": [
+    {
+     "name": "bootWidget",
+     "kind": "function",
+     "signature": "function bootWidget(el)",
+     "line": 3,
+     "doc": "",
+     "visibility": "module"
+    }
+   ]
+  },
+  {
+   "uid": "js/util.js",
+   "sha1": "434958dd7c40",
+   "bytes": 209,
+   "lines": 9,
+   "lang": "js",
+   "family": null,
+   "group": "js",
+   "desc": "The module js/app.js requires.",
+   "prefix": "fmt",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": [
+    {
+     "name": "fmtLabel",
+     "kind": "function",
+     "signature": "function fmtLabel(text)",
+     "line": 2,
+     "doc": "",
+     "visibility": "module"
+    },
+    {
+     "name": "fmtCount",
+     "kind": "function",
+     "signature": "function fmtCount(n)",
+     "line": 5,
+     "doc": "",
+     "visibility": "module"
+    }
+   ]
+  },
+  {
+   "uid": "sql/001_init.sql",
+   "sha1": "d9f55a490223",
+   "bytes": 123,
+   "lines": 6,
+   "lang": "sql",
+   "family": null,
+   "group": "sql",
+   "desc": "Migration: the one validated table in this fixture.",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": [
+    {
+     "name": "widgets",
+     "kind": "table",
+     "signature": "CREATE TABLE widgets (",
+     "line": 2,
+     "doc": "Migration: the one validated table in this fixture.",
+     "visibility": "module"
+    }
+   ]
+  },
+  {
+   "uid": "web/page.jsp",
+   "sha1": "c4c6f3150cb8",
+   "bytes": 252,
+   "lines": 9,
+   "lang": "jsp",
+   "family": null,
+   "group": "web",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": []
+  },
+  {
+   "uid": "web/report.jsp",
+   "sha1": "9862b8833f1e",
+   "bytes": 95,
+   "lines": 5,
+   "lang": "jsp",
+   "family": null,
+   "group": "web",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": []
+  },
+  {
+   "uid": "web/shared.jsp",
+   "sha1": "c25d661b9bdd",
+   "bytes": 101,
+   "lines": 6,
+   "lang": "jsp",
+   "family": null,
+   "group": "web",
+   "access_gate": "public",
+   "route": null,
+   "routedness": "unknown \u2014 no readable web.xml",
+   "symbols": [
+    {
+     "name": "renderHeader",
+     "kind": "method",
+     "signature": "public String renderHeader(String title)",
+     "line": 2,
+     "doc": "",
+     "visibility": "public"
+    }
+   ]
+  }
+ ],
+ "totals": {
+  "files": 9,
+  "symbols": 7,
+  "unclassified": 9,
+  "by_family": {},
+  "by_kind": {
+   "function": 5,
+   "method": 1,
+   "table": 1
+  }
+ }
+}

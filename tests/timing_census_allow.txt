@@ -1,0 +1,20 @@
+# The timing census allow-list, read by tests/test_timing_census.py.
+# One entry per line: <repo-relative file>::<function> -- <reason>.
+# An entry classifies a bare time.sleep, or a clock read used as fixture
+# data, as staying OUT of the timing leg; the guard goes red on a bare
+# sleep with no entry and no timing mark, and on an entry matching nothing.
+#
+# CENSUS-INVISIBLE CLASS, written by eye and possibly incomplete: the
+# detector's taint stops at a function boundary, so a helper that reads a
+# clock or measures a duration is invisible from its calling test — these
+# crossings cannot be entries (an entry matching no detected row trips the
+# stale check); they are recorded here, and in the changelog, as the blind
+# class itself:
+# - tests/test_map_serve.py::test_scan_duration_is_measured_and_positive — duration returned by a helper; the function is marked via its sibling row
+# - tests/test_cake_0_1_0_friends.py::_ambit (5 calling tests) — the 90 s still-running threshold is a hang guard by rule (no assert consumes it); a loaded machine could still cross it, ~11x headroom measured
+tests/test_cake_0_1_0_friends.py::_get -- retry pause between HTTP polls of a freshly served map inside a helper; no duration is asserted
+tests/test_gate_concurrency.py::test_writers_lock_does_not_collide_with_a_concurrent_reader -- grace for the OS-level byte lock to land in the holder thread; the test asserts lock behavior, never a duration
+tests/test_map_serve_daemon.py::test_ping_still_updates_last_request -- scheduling grace so the request thread runs; idleness itself rides an injected clock
+tests/test_map_serve_daemon.py::test_a_ping_resets_the_idle_clock_on_the_injected_clock -- scheduling grace for watchdog polls; the idle clock is injected, no duration is asserted
+tests/test_map_serve_daemon.py::test_idle_minutes_zero_never_fires_even_with_the_clock_advanced_a_day -- scheduling grace for watchdog polls on an injected clock; no duration is asserted
+tests/test_map_serve_daemon.py::test_watch_skips_a_known_broken_fingerprint_but_a_request_still_retries -- grace for the watch thread to take its poll turns; the assertions count scans, never seconds

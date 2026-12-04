@@ -12,7 +12,9 @@ naming a directory on the machine that made it.
 """
 import argparse
 import io
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 from . import embed_css, has_data, render_screen
@@ -169,7 +171,17 @@ def main(argv=None) -> int:
                          "file: carry the affordance sentence")
     a = ap.parse_args(argv)
     page = standalone_page(a.run, title=a.title, as_export=a.export)
+    # the page's folder is made when it is not there yet, every level of it
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     io.open(a.out, "w", encoding="utf-8", newline="\n").write(page)
+    # the line names the out path, whose letters the stream's encoding may
+    # lack when no parent set the streams (a console's code page): such a
+    # letter is written as escape text, never raised after the page is
+    # already written; the stream's encoding itself is left as it is
+    try:
+        sys.stdout.reconfigure(errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
     print(f"preview written: {a.out} ({len(page)} B)")
     return 0
 

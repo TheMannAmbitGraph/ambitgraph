@@ -60,6 +60,17 @@
      .destroy() */
 "use strict";
 
+/* The words a count of each listed kind is written with, one and many: the
+   kinds the object scans give a class-like row (objects.py and jsobjects.py),
+   records apart, which are listed under their own head. */
+const CLASS_KIND_NOUNS = {
+  class: ["class", "classes"],
+  interface: ["interface", "interfaces"],
+  type: ["type", "types"],
+  enum: ["enum", "enums"],
+  record: ["record", "records"],
+};
+
 class ClassDiagram {
   /* Bind the view to its pane and the page's payload; resolve every
    * relation once, through identities only, and build the folder tree.
@@ -414,7 +425,7 @@ class ClassDiagram {
       "classes with the most relations the scan resolved come first.</div>";
     const quiet = this._entries.filter(entry => this._quiet(entry)).length;
     if (quiet) {
-      markup += '<div class="cd-note">' + quiet + (quiet === 1 ? " has " : " have ") +
+      markup += '<div class="cd-note">' + quiet + countWord(quiet, " has ", " have ") +
         esc(this._noTieWords()) + "</div>";
     }
     // the classes whose relations were not measured, counted per language
@@ -425,8 +436,8 @@ class ClassDiagram {
       unresolved.set(words, (unresolved.get(words) || 0) + 1);
     });
     unresolved.forEach((count, words) => {
-      markup += '<div class="cd-note">' + count + " " + esc(words) + (count === 1 ?
-        " class is not counted among them: its inheritance is not resolved yet." :
+      markup += '<div class="cd-note">' + count + " " + esc(words) + countWord(count,
+        " class is not counted among them: its inheritance is not resolved yet.",
         " classes are not counted among them: their inheritance is not resolved yet.") + "</div>";
     });
     if (!this._entries.length) {
@@ -461,8 +472,8 @@ class ClassDiagram {
     const count = this.data.unread_python_files;
     if (typeof count !== "number" || count < 1) return null;
     // the count with its noun, and the pronoun that refers back to those files
-    const files = count + (count === 1 ? " Python file" : " Python files");
-    const them = count === 1 ? "it" : "them";
+    const files = countNoun(count, "Python file", "Python files");
+    const them = countWord(count, "it", "them");
     return unknown => files + " could not be read, so " + unknown + " in " + them + " are not known";
   }
 
@@ -612,7 +623,7 @@ class ClassDiagram {
         atLeast(numbers.min_builds, "place", "places") + " or read by " +
         atLeast(numbers.read_widely, "such function", "such functions") + ".",
       "The count of functions reading it is an upper bound: without type inference, two shapes that " +
-        "share " + numbers.keys_for_a_read + (numbers.keys_for_a_read === 1 ? " key" : " keys") +
+        "share " + countNoun(numbers.keys_for_a_read, "key", "keys") +
         " can each collect the other's readers."];
   }
 
@@ -671,9 +682,11 @@ class ClassDiagram {
   _kindCounts(entries) {
     const counts = new Map();
     entries.forEach(entry => counts.set(entry.row.kind, (counts.get(entry.row.kind) || 0) + 1));
-    // each kind's count with its noun, plural past one
-    const parts = [...counts].map(([kind, number]) =>
-      number + " " + (number === 1 ? kind : kind === "class" ? "classes" : kind + "s"));
+    // each kind's count with its noun; a kind outside the table reads its own
+    // word at one and the plural pluralOf (escape.js) gives it at every other count
+    const parts = [...counts].map(([kind, number]) => countNoun(number,
+      ...(Object.prototype.hasOwnProperty.call(CLASS_KIND_NOUNS, kind) ? CLASS_KIND_NOUNS[kind]
+        : [kind, pluralOf(kind)])));
     if (!parts.length) return "No classes";
     // "a, b and c": every part but the last joined by commas
     return parts.length === 1 ? parts[0]
@@ -799,7 +812,7 @@ class ClassDiagram {
     // one is a lone record, which answers to the name and is not a class
     const why = far.answering
       ? countNoun(far.answering, "object row", "object rows") + " in " + far.unit +
-        (far.answering === 1 ? " answers" : " answer") + " to that name"
+        countWord(far.answering, " answers", " answer") + " to that name"
       : "no object row in " + far.unit + " answers to that name";
     return '<div class="cd-note">' + escMarkup(far.holder.row.name + "'s field " + far.field +
       " holds " + far.name + ", which could not be placed: " + why + ", so no arrow is drawn.") +
@@ -1056,8 +1069,8 @@ class ClassDiagram {
       if (!row.more) return;
       const last = row.boxes[row.boxes.length - 1];
       // "+N more" and the row's noun, made plural past one
-      const text = "+" + row.more + " more " + (row.more === 1 ? row.noun
-        : row.noun === "subclass" ? "subclasses" : row.noun.replace(/^base/, "bases"));
+      const text = "+" + row.more + " more " + countWord(row.more, row.noun,
+        row.noun === "subclass" ? "subclasses" : row.noun.replace(/^base/, "bases"));
       if (row.kind === "subs") {
         // under the subclasses, centred
         mores.push({ row, text, below: true, x: centre, anchor: "middle" });
@@ -1071,7 +1084,7 @@ class ClassDiagram {
     const longRuns = edges.filter(edge => edge.route === "long");
     longRuns.forEach((edge, k) => { edge.outerX = minX - OUTER - k * SIDE_LANE; });
     const aboveText = neighbourhood.hiddenAbove
-      ? "+" + neighbourhood.hiddenAbove + " more " + (neighbourhood.hiddenAbove === 1 ? "class" : "classes") +
+      ? "+" + countNoun(neighbourhood.hiddenAbove, "more class", "more classes") +
         " further up the chain" : "";
 
     // 5) channels: one lane per isa bus (one per base), per holds run, and
@@ -1118,8 +1131,8 @@ class ClassDiagram {
             let at = y + (row.height - columnHeight) / 2;
             boxes.forEach(box => { box.y = at + LINK_HEIGHT; at += LINK_HEIGHT + box.h + STACK_GAP; });
             if (hidden) {
-              const text = "+" + hidden + " more " + (hidden === 1 ? "class" : "classes") +
-                (side === "left" ? (hidden === 1 ? " holds it" : " hold it") : " it holds");
+              const text = "+" + countNoun(hidden, "more class", "more classes") +
+                (side === "left" ? countWord(hidden, " holds it", " hold it") : " it holds");
               // under the column's last box; a column of none, beside the class past its gutter
               mores.push(boxes.length
                 ? { text, x: boxes[0].x + boxes[0].w / 2, y: at - STACK_GAP + MORE_HEIGHT, anchor: "middle" }

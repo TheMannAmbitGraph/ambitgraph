@@ -1,0 +1,18 @@
+<%@ include file="/shared/util.jsp" %>
+<%--
+    A comment hiding a directive:
+    <%@ include file="commented-out.jsp" %>
+--%>
+<html>
+<head>
+<script data-panel-kit=dial src="<%= site.contextRoot() %>/js/app.js"></script>
+</head>
+<body>
+<%
+    renderWidget(1);
+    abc(2);
+    commonHelper("x");
+    renderWidget(3);
+%>
+</body>
+</html>

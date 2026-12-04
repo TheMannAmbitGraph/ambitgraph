@@ -24,6 +24,7 @@ import posixpath
 import re
 from pathlib import Path
 
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from .symbols import blank_comments, _norm_webroot
 
 MIN_LINES = 3
@@ -420,7 +421,8 @@ def plan_merge_jsp(cluster: dict, repo: Path, webroot) -> dict:
     outside = [file_path for file_path in files if _under_root(root, file_path) is None]
     if outside:
         return {"ok": False,
-                "reason": f"member(s) outside the declared webroot "
+                "reason": f"{count_word(len(outside), 'member', 'members')} "
+                          f"outside the declared webroot "
                           f"{webroot!r}: {outside!r}"}
 
     texts = {}
@@ -449,7 +451,8 @@ def plan_merge_jsp(cluster: dict, repo: Path, webroot) -> dict:
         if not (0 <= anchor_line_index < len(lines_of_file)):
             return {"ok": False,
                     "reason": f"anchor line {member['line']} out of range for "
-                              f"{member['file']} ({len(lines_of_file)} lines)"}
+                              f"{member['file']} ({len(lines_of_file)} "
+                              f"{count_word(len(lines_of_file), 'line', 'lines')})"}
         anchors.append((member, anchor_line_index))
 
     # the first member stands in as the reference copy for byte comparison
@@ -558,7 +561,8 @@ def plan_merge_jsp(cluster: dict, repo: Path, webroot) -> dict:
     if length < MIN_LINES:
         return {"ok": False,
                 "reason": f"the byte-identical common block around the "
-                          f"anchors is too small ({length} line(s), "
+                          f"anchors is too small ({length} "
+                          f"{count_word(length, 'line', 'lines')}, "
                           f"minimum {MIN_LINES}) — not a consolidation, "
                           f"refusing"}
 
@@ -731,6 +735,8 @@ def expansion_equivalent(plan: dict, repo: Path, originals: dict):
         checked += 1
     # short fingerprint of the fragment, for the human-readable summary only
     fingerprint = hashlib.sha1(plan["fragment"]).hexdigest()[:12]
-    return True, (f"{checked}/{checked} files byte-identical after "
-                  f"expansion · fragment {plan['span_lines']} lines "
+    return True, (f"{checked}/{checked} "
+                  f"{count_word(checked, 'file', 'files')} byte-identical after "
+                  f"expansion · fragment {plan['span_lines']} "
+                  f"{count_word(plan['span_lines'], 'line', 'lines')} "
                   f"sha1 {fingerprint}")

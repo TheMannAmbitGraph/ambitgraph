@@ -136,7 +136,8 @@ def open_line(url, repo, cmd, minutes, out):
     """
     if ends_by_itself(minutes):
         return reg.DAEMON_OPEN.format(url=url, repo=repo, cmd=cmd,
-                                       minutes=minutes, out=out)
+                                       minutes=minutes, out=out,
+                                       minute_word=reg.count_word(minutes, "minute", "minutes"))
     return reg.DAEMON_OPEN_NEVER.format(url=url, repo=repo, cmd=cmd, out=out)
 
 
@@ -1051,6 +1052,8 @@ def _status_impl(out_dir, repo, reader, prober, pid_checker):
         line = reg.DAEMON_STATUS_IDLE.format(pid=info.get("pid"), url=url,
                                               age=health.get("last_request_age_s"),
                                               idle_minutes=idle_minutes,
+                                              minute_word=reg.count_word(
+                                                  idle_minutes, "minute", "minutes"),
                                               fingerprint=health.get("fingerprint"),
                                               engine=engine_version,
                                               engine_fingerprint=engine_fp_short)

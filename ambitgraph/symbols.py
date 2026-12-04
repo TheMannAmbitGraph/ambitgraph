@@ -43,6 +43,7 @@ from pathlib import Path
 
 from . import __version__
 from . import langs
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from ._delimited import Delimited  # one home; langs imports it too (no cycle)
 from ._delimited import OPENING_BRACKET_OF
 
@@ -572,7 +573,7 @@ BLIND_SENTENCES = [
     # go false.
     BlindSentence(
         "A namespace opened by a macro rather than by the `namespace` "
-        "keyword — `SPDLOG_NAMESPACE_BEGIN`, `FMT_BEGIN_NAMESPACE` — opens "
+        "keyword — `MYLIB_NAMESPACE_BEGIN`, `BEGIN_MYLIB_NAMESPACE` — opens "
         "no frame, so every symbol written inside it is read WITHOUT its "
         "namespace and the name shown is not the name a caller would type. "
         "Those lines are counted under `cpp_namespace_macro_lines_held`. "
@@ -6050,9 +6051,11 @@ def rb_symbol_blind_sentences(coverage: dict) -> list:
         out.append(BlindSentence(
             f"{RB_VISIBILITY_SENTENCE_PREFIX}: every method symbol "
             f"carries an empty visibility field regardless. This scan "
-            f"saw {marker} such markers, but {unstated} methods fall "
-            f"under one of them (a private, protected, or "
-            f"module_function region) and so report an empty visibility "
+            f"saw {marker} such {count_word(marker, 'marker', 'markers')}, "
+            f"but {unstated} {count_word(unstated, 'method falls', 'methods fall')} "
+            f"under {count_word(marker, 'it', 'one of them')} (a private, protected, or "
+            f"module_function region) and so "
+            f"{count_word(unstated, 'reports', 'report')} an empty visibility "
             f"that is not the whole truth — the marker count alone "
             f"understates how many methods that state actually reaches.",
             langs=frozenset({"rb"})))

@@ -1,0 +1,4 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/omniscient_next/wholemap.js.
+# path | the source text matched | CLASS | evidence
+ambitgraph/omniscient_next/wholemap.js | shown+" functions by line; " | FLOOR2 | `if(!shown) return` returns for none shown, and countWord gives this text only to a shown count other than one, so it is read at two or more
+ambitgraph/omniscient_next/wholemap.js | " of the "+total+ " files | FLOOR2 | `if(!shown) return` total is shown plus hidden; hidden is at least one past `if(!hidden) return null` and shown at least one past this line, so total is two or more

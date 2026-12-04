@@ -21,6 +21,7 @@ from . import portal as pt
 from . import tasks as tk
 from .config import ScanConfig, load_vocab
 from .duplication import is_same_site
+from .explain import count_word
 from .inventory import unknown_coverage_bounds
 from .jsonlines import describe_unparsed, parse_json_lines
 from .pipeline import LLM_STAGES, ScanError, advance, engine_stamp
@@ -133,11 +134,31 @@ def _cmd_demo(args) -> int:
     return 0
 
 
+def _load_config(path):
+    """The scan config a command was given, or the default one when it was given none.
+
+    A key the config does not know is the config's fault, like a value of the wrong shape, so
+    it is raised as the same kind of error, with the sentence that names the key: the command
+    then reports it in one line. Only the loader's own KeyError is turned; one raised anywhere
+    else in a command still shows where it came from.
+
+    @param path: the --config value, or None (str or None)
+    @return: the config (ScanConfig)
+    @raises ValueError: the file holds a key the scan does not know, or a value of the wrong shape
+    """
+    if not path:
+        return ScanConfig()
+    try:
+        return ScanConfig.load(path)
+    except KeyError as unknown_key:
+        raise ValueError(unknown_key.args[0]) from None
+
+
 def _cmd_estimate(args) -> int:
     from . import estimate as est
     from .inventory import build_inventory
     try:
-        cfg = ScanConfig.load(args.config) if args.config else ScanConfig()
+        cfg = _load_config(args.config)
         inv = build_inventory(args.repo, cfg)
         m = inv["manifest"]
         census = {"files": len(m), "bytes": sum(x.get("bytes", 0) for x in m)}
@@ -186,7 +207,8 @@ def _print_cost_band(out_dir: Path, models: dict, baseline=None,
     except (OSError, ValueError, KeyError, AttributeError, TypeError):
         return                                 # cost hint is best-effort
     print(f"  before you spend: MODELED cost band ${band['low']:.2f}-"
-          f"${band['high']:.2f} for {census['files']} files "
+          f"${band['high']:.2f} for {census['files']} "
+          f"{count_word(census['files'], 'file', 'files')} "
           f"(`ambit estimate` for the breakdown).")
     if explain:
         explain_row = next(r for r in band["rows"] if r["stage"] == "explain")
@@ -195,7 +217,8 @@ def _print_cost_band(out_dir: Path, models: dict, baseline=None,
         roles_row = next(r for r in band["rows"] if r["stage"] == "roles")
         cal = est.CALIBRATION_ROLES_DELTA
         print(f"  roles priced per family job for this delta: MEASURED two "
-              f"endpoints ({cal['lo'][0]:,.2f} / {cal['hi'][0]:,.2f} tokens "
+              f"endpoints ({cal['lo'][0]:,.2f} / {cal['hi'][0]:,.2f} "
+              f"{count_word(cal['hi'][0], 'token', 'tokens')} "
               f"per job) MODELED onto a predicted {roles_jobs['low']}-"
               f"{roles_jobs['high']} job band -> ${roles_row['low']:.2f}-"
               f"${roles_row['high']:.2f}.")
@@ -204,7 +227,7 @@ def _print_cost_band(out_dir: Path, models: dict, baseline=None,
 
 def _cmd_scan(args) -> int:
     try:
-        cfg = ScanConfig.load(args.config) if args.config else ScanConfig()
+        cfg = _load_config(args.config)
         if args.vocab:
             cfg.vocabulary = load_vocab(args.vocab)
         r = advance(args.repo, cfg, args.out, baseline=args.baseline,
@@ -309,11 +332,42 @@ def _member_outside_repo(cluster: dict, repo: Path):
     return None
 
 
+# The encoding and error handler of the characterization child's standard
+# streams, as PYTHONIOENCODING spells them. The child's output is read back
+# as UTF-8, so the child is told to write UTF-8 whatever the console code page
+# or the caller's own environment names; backslashreplace writes a character
+# the stream cannot carry as escape text instead of raising.
+_TEST_CHILD_STREAMS = "utf-8:backslashreplace"
+
+
+def _run_characterization(tfile, repo):
+    """Run pytest over one generated characterization file inside the scanned
+    repository and return its exit code and pytest's own summary line
+    ("6 passed in 0.12s").
+
+    Steps: start `python -m pytest -q <file>` in the repository with its
+    standard streams set to UTF-8; read both pipes back as UTF-8, an
+    undecodable byte becoming a replacement character rather than an error
+    that loses the whole output; then take the last line that carries a
+    pytest count, never a stray configuration-warning fragment from the
+    scanned repository's own pytest setup, since the evidence line is
+    product surface."""
+    import subprocess
+    env = {**os.environ, "PYTHONIOENCODING": _TEST_CHILD_STREAMS}
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", str(tfile)],
+                       cwd=str(repo), env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    lines = (r.stdout + r.stderr).strip().splitlines()
+    pat = re.compile(r"\b\d+ (passed|failed|error)")
+    summary = next((ln.strip() for ln in reversed(lines) if pat.search(ln)),
+                   lines[-1].strip() if lines else "")
+    return r.returncode, summary
+
+
 def _cmd_merge(args) -> int:
     """Safe-merge executor. The four-step sequence, enforced:
     refuse before guessing, never proceed red, restore on failure, and the
     produced artifact SHOWS each step with its evidence."""
-    import subprocess
     from . import merge as mg
 
     out_scan = Path(args.scan)
@@ -329,8 +383,10 @@ def _cmd_merge(args) -> int:
     cluster = next((c for c in dup.get("clusters", [])
                     if c["id"] == args.cluster), None)
     if cluster is None:
+        known = len(dup.get('clusters', []))
         print(f"error: cluster {args.cluster!r} not found "
-              f"({len(dup.get('clusters', []))} clusters in this scan)")
+              f"({known} {count_word(known, 'cluster', 'clusters')} "
+              f"in this scan)")
         return EXIT_ERROR
     # every member path comes from a file on disk and is read, run and
     # rewritten below, so each must resolve inside the working copy first
@@ -340,9 +396,10 @@ def _cmd_merge(args) -> int:
               f"repository: {outside} does not resolve under {repo}")
         return EXIT_ERROR
     if is_same_site(cluster):
+        described = len(cluster.get('members', []))
         print(f"refused: {args.cluster} is a same-site scan artifact "
-              f"({len(cluster.get('members', []))} units describing one "
-              f"code site) — not duplication; there is nothing to merge")
+              f"({described} {count_word(described, 'unit', 'units')} "
+              f"describing one code site) — not duplication; there is nothing to merge")
         return EXIT_ERROR
 
     # the map must still describe the tree in front of us: a merge plan is
@@ -516,23 +573,13 @@ def _cmd_merge(args) -> int:
     tfile.write_text(test_code, encoding="utf-8", newline="\n")
 
     def run_tests():
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", str(tfile)],
-                           cwd=str(repo), capture_output=True, text=True)
-        lines = (r.stdout + r.stderr).strip().splitlines()
-        # the evidence line is product surface: find pytest's own summary
-        # ("6 passed in 0.12s"), never a stray config-warning fragment from
-        # the scanned repo's own pytest configuration
-        pat = re.compile(r"\b\d+ (passed|failed|error)")
-        summary = next((ln.strip() for ln in reversed(lines)
-                        if pat.search(ln)),
-                       lines[-1].strip() if lines else "")
-        return r.returncode, summary
+        return _run_characterization(tfile, repo)
 
     rc1, ev1 = run_tests()
     steps = [{"n": 1, "title": "tests pin today's behavior",
               "status": "done",
-              "evidence": f"{len(rec['pinned'])} pinned samples · "
-                          f"{rec['agreement']} · {tfile.name}"},
+              "evidence": _pinned_samples_evidence(
+                  len(rec['pinned']), rec['agreement'], tfile.name)},
              {"n": 2, "title": "green on your current code",
               "status": "pass" if rc1 == 0 else "FAIL", "evidence": ev1}]
     if rc1 != 0:
@@ -620,7 +667,6 @@ def _merge_parameterized_flow(out_scan: Path, cluster: dict, repo: Path,
       5. apply; the SAME tests per site again; any red restores every
          touched file and deletes the shared unit.
     """
-    import subprocess
     from . import parameterize as pz
 
     # With --execute already authorizing this repo's code to run, the
@@ -700,14 +746,7 @@ def _merge_parameterized_flow(out_scan: Path, cluster: dict, repo: Path,
     tfile.write_text(test_code, encoding="utf-8", newline="\n")
 
     def run_tests():
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", str(tfile)],
-                           cwd=str(repo), capture_output=True, text=True)
-        lines = (r.stdout + r.stderr).strip().splitlines()
-        pat = re.compile(r"\b\d+ (passed|failed|error)")
-        summary = next((ln.strip() for ln in reversed(lines)
-                        if pat.search(ln)),
-                       lines[-1].strip() if lines else "")
-        return r.returncode, summary
+        return _run_characterization(tfile, repo)
 
     rc1, ev1 = run_tests()
     steps = [{"n": 1, "title": "each site's behavior pinned, separately",
@@ -760,13 +799,59 @@ def _merge_parameterized_flow(out_scan: Path, cluster: dict, repo: Path,
     print(f"consolidated, with proof: {report_p.resolve()}")
     for mm in plan["members"]:
         key = pz.site_key(mm["file"], mm["name"])
-        print(f"  {mm['file']}::{mm['name']} behaves as it did — "
-              f"{rec['proof_counts'][key]} pinned calls, green before and "
-              f"after")
+        print(_pinned_calls_line(mm['file'], mm['name'],
+                                 rec['proof_counts'][key]))
     print(f"  ratified by {verdict['decided_by']} · proposal "
           f"{plan['proposal_sha256'][:16]}… · patch: "
           f"{(art_dir / 'change.patch').resolve()}")
     return 0
+
+
+def _pinned_samples_evidence(pinned: int, agreement: str, test_name: str) -> str:
+    """Return the first safe-merge step's evidence: how many samples the tests pin.
+
+    @param pinned: the samples the characterization tests pin (int)
+    @param agreement: the sentence saying the pinned behaviour agrees (str)
+    @param test_name: the generated test file's name (str)
+    @return: one line, the count agreeing with its noun (str)
+    """
+    return (f"{pinned} pinned {count_word(pinned, 'sample', 'samples')} · "
+            f"{agreement} · {test_name}")
+
+
+def _pinned_calls_line(file: str, name: str, calls: int) -> str:
+    """Return the line that says one member behaves as it did over its pinned calls.
+
+    @param file: the member's file (str)
+    @param name: the member's name (str)
+    @param calls: the calls pinned for this member, green before and after (int)
+    @return: one indented line, the count agreeing with its noun (str)
+    """
+    return (f"  {file}::{name} behaves as it did — "
+            f"{calls} pinned {count_word(calls, 'call', 'calls')}, "
+            f"green before and after")
+
+
+def _jsp_gate_evidence(gate_cmd: str, edited: int) -> str:
+    """Return the compile gate step's evidence for a merge over `edited` pages.
+
+    @param gate_cmd: the gate command that exited 0 (str)
+    @param edited: how many member pages the merge edited (int)
+    @return: one phrase, the count agreeing with its noun (str)
+    """
+    return (f"{gate_cmd} exit 0 over {edited} edited "
+            f"{count_word(edited, 'member', 'members')}")
+
+
+def _jsp_sites_evidence(sites: int, span_lines: int) -> str:
+    """Return the first include-merge step's evidence: the identical block and its sites.
+
+    @param sites: how many sites hold the identical block (int)
+    @param span_lines: how many lines the block spans (int)
+    @return: one phrase, the count agreeing with its noun (str)
+    """
+    return (f"{sites} {count_word(sites, 'site', 'sites')} · "
+            f"a {span_lines}-line block identical across every copy")
 
 
 def _clear_merge_markers(art_dir: Path) -> None:
@@ -964,15 +1049,13 @@ def _merge_jsp_flow(out_scan: Path, cluster: dict, repo: Path, args,
                   f"rejected the merged pages — {detail}")
             return EXIT_ERROR
         gate_status = "pass"
-        compile_ev = (f"{gate_cmd} exit 0 over {len(edited)} edited "
-                      f"member(s)")
+        compile_ev = _jsp_gate_evidence(gate_cmd, len(edited))
 
     steps = [
         {"n": 1, "title": "the copies are proven byte-identical",
          "status": "done",
-         "evidence": f"{len(plan['edits'])} sites · a "
-                     f"{plan['span_lines']}-line block identical across "
-                     f"every copy"},
+         "evidence": _jsp_sites_evidence(len(plan['edits']),
+                                         plan['span_lines'])},
         {"n": 2, "title": "the block becomes one shared include fragment",
          "status": "done",
          "evidence": plan["shared_module"]
@@ -1179,7 +1262,9 @@ def _library_assets(runs_dir: Path, runs: list, repo_root: Path = None) -> list:
                            # taxonomy is NOT the structural families the
                            # scan discovers
                            "detail": f"{len(vocab)} hand-declared "
-                                     f"vocabulary families the scan "
+                                     f"vocabulary "
+                                     f"{count_word(len(vocab), 'family', 'families')}"
+                                     f" the scan "
                                      f"classified against (separate from "
                                      f"the structural families it "
                                      f"discovers)",
@@ -1559,9 +1644,9 @@ def _cmd_cockpit(args) -> int:
     healthy = [r for r in runs if not r.get("error")]
     damaged = [r for r in runs if r.get("error")]
     dmg_clause = f", {len(damaged)} could not be read" if damaged else ""
-    print(f"cockpit shell written: {out_p} ({len(healthy)} run"
-          f"{'s' if len(healthy) != 1 else ''}{dmg_clause}, "
-          f"{len(events)} events)")
+    print(f"cockpit shell written: {out_p} ({len(healthy)} "
+          f"{count_word(len(healthy), 'run', 'runs')}{dmg_clause}, "
+          f"{len(events)} {count_word(len(events), 'event', 'events')})")
     # a refused portal.json still builds every OTHER
     # screen (the file above is complete and correct) but the command
     # exits non-zero, so CI and a human both see the degraded state -- the
@@ -1619,7 +1704,9 @@ def _carry_from_baseline(out_scan: Path, baseline: Path,
     c = r["carried"]
     print(f"rulings carried from {c['from']}: {c['ratified']} ratified + "
           f"{c['disputed']} disputed ride over (unchanged code); "
-          f"{r['deferred']} unit(s) still await a human ruling")
+          f"{r['deferred']} "
+          f"{count_word(r['deferred'], 'unit still awaits', 'units still await')}"
+          f" a human ruling")
     print(f"ratified map written: {target}")
     return 0
 
@@ -1645,7 +1732,8 @@ def _warn_unparsed(label: str, unparsed: list) -> None:
     @return: None
     """
     if unparsed:
-        print(f"warning: {label}: {len(unparsed)} line(s) could not "
+        print(f"warning: {label}: {len(unparsed)} "
+              f"{count_word(len(unparsed), 'line', 'lines')} could not "
               f"be read as a record ({describe_unparsed(unparsed)})")
 
 
@@ -1768,7 +1856,7 @@ def _carry_merges_from_baseline(out_scan: Path, baseline: Path) -> None:
     target.write_text(json.dumps({"clusters": records}, indent=1),
                       encoding="utf-8", newline="\n")
     n = len(records) - len(own)
-    print(f"merge status carried from {baseline.name}: {n} record(s) — "
+    print(f"merge status carried from {baseline.name}: {n} {count_word(n, 'record', 'records')} — "
           f"matched by member anchors, states built/landed/regressed")
 
 
@@ -1814,7 +1902,8 @@ def _cmd_record_landed(args) -> int:
     rec = r["record"]["landed_receipt"]
     anchors = ", ".join(r["record"].get("member_anchors") or [])
     print(f"landed receipt recorded: {args.cluster} "
-          f"({r['anchor_count']} member anchor(s): {anchors}) -> "
+          f"({r['anchor_count']} member "
+          f"{count_word(r['anchor_count'], 'anchor', 'anchors')}: {anchors}) -> "
           f"client_commit={rec['client_commit']} "
           f"deployed_tip={rec['deployed_tip']} "
           f"verified_by={rec['verified_by']}")
@@ -1866,7 +1955,8 @@ def _pin_accepted_task(out: Path, ratified: dict, tasks_arg) -> int:
         manifest, tk.accepted_set_task(out.name, findings, created))
     tk.save_manifest(tasks_p, manifest)
     print(f"accept-all: pinned {task['id']} — {len(findings)} accepted "
-          f"finding(s) for the IDE chat -> {tasks_p}")
+          f"{count_word(len(findings), 'finding', 'findings')} "
+          f"for the IDE chat -> {tasks_p}")
     print("  the IDE chat reads it with: ambit tasks "
           f"--runs {shell_word(tasks_p.parent)}")
     return 0
@@ -2671,7 +2761,8 @@ def _cmd_portal(args) -> int:
             print(f"refused: {e}")
             return EXIT_ERROR
         n = len(cfg.groups)
-        print(f"portal.json OK: v{cfg.v}, {n} group{'s' if n != 1 else ''}")
+        print(f"portal.json OK: v{cfg.v}, {n} "
+              f"{count_word(n, 'group', 'groups')}")
         return 0
     return EXIT_ERROR
 
@@ -2718,10 +2809,15 @@ def _cmd_codelib(args) -> int:
         except codelib.ExportError as e:
             print(f"error: {e}")
             return EXIT_ERROR
-        print(f"codelib export: {payload['totals']['units']} units, "
-              f"{payload['totals']['methods']} methods, "
-              f"{payload['totals']['include_edges']} include edges, "
-              f"{payload['totals']['tables']} tables -> {args.out}")
+        totals = payload['totals']
+        print(f"codelib export: {totals['units']} "
+              f"{count_word(totals['units'], 'unit', 'units')}, "
+              f"{totals['methods']} "
+              f"{count_word(totals['methods'], 'method', 'methods')}, "
+              f"{totals['include_edges']} "
+              f"{count_word(totals['include_edges'], 'include edge', 'include edges')}, "
+              f"{totals['tables']} "
+              f"{count_word(totals['tables'], 'table', 'tables')} -> {args.out}")
         return 0
     return EXIT_ERROR
 

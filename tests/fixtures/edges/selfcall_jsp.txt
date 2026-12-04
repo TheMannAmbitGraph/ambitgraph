@@ -1,0 +1,9 @@
+<%!
+    public String ownHelper(int x) {
+        return String.valueOf(x);
+    }
+
+    public String caller() {
+        return ownHelper(1);
+    }
+%>

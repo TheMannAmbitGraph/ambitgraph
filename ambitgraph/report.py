@@ -16,6 +16,7 @@ this file gets opened in the reader's own browser. Zero external requests.
 import re
 from collections import Counter
 from .duplication import distinct_sites, is_same_site
+from .explain import count_word
 from .html_safe import esc, script_json
 
 
@@ -39,10 +40,10 @@ def count_phrase(pairs, bold: bool = True) -> str:
     that join counts (the superseded note and the accept-all note).
     `pairs` = [(n, singular), ...]. Returns "" when every count is zero."""
     parts = []
-    for n, word in pairs:
+    for n, singular in pairs:
         if not n:
             continue
-        txt = f'{n} {word}{"s" if n != 1 else ""}'
+        txt = f'{n} {count_word(n, singular, f"{singular}s")}'
         parts.append(f"<b>{txt}</b>" if bold else txt)
     return " and ".join(parts)
 
@@ -644,9 +645,10 @@ def _explainer(units: list, families: list, duplication: dict,
     f = ex.get("family")
     fam_ex = ""
     if f:
+        n_members = len(f["members"])
         fam_ex = (f' <i class="ex">Example from your scan: '
                   f'<code>{esc(f["name"])}</code> '
-                  f'({len(f["members"])} units).</i>')
+                  f'({n_members} {count_word(n_members, "unit", "units")}).</i>')
     w.append(f'<div class="hl-target" id="{d("def-family")}"><dt>Family</dt>'
              f'<dd>Units that share the same structural shape, grouped.'
              f'{fam_ex}</dd></div>')
@@ -745,8 +747,10 @@ def _discuss_prompt(q: dict, sug, cluster) -> str:
         peers = ", ".join(
             f'{m["file"]}:{m["line"]}' for m in cluster["members"]
             if m["anchor"] != q["anchor"])
+        copies = count_word(cluster["size"], "near-identical copy",
+                            "near-identical copies")
         lines.append(f'Duplicate cluster {cluster["id"]}: '
-                     f'{cluster["size"]} near-identical copies; the other '
+                     f'{cluster["size"]} {copies}; the other '
                      f'copies live at {peers}.')
     if sug:
         lines.append(f'Ambit\'s suggestion: {sug["ruling"]} — '
@@ -844,13 +848,13 @@ def _nocarry_clause(renumbered, successor: str) -> str:
     named = ", ".join(f"{esc(str(o))} (now {esc(str(n))})"
                       for o, n in exc[:6])
     more = f" and {len(exc) - 6} more" if len(exc) > 6 else ""
-    many = len(exc) != 1
-    return (f'<span class="nocarry"> <b>{len(exc)} '
-            f'finding{"s" if many else ""} you ruled here '
-            f'{"were" if many else "was"} renumbered there because that '
-            f'code moved, and {"those rulings" if many else "that ruling"} '
+    n = len(exc)
+    return (f'<span class="nocarry"> <b>{n} '
+            f'{count_word(n, "finding", "findings")} you ruled here '
+            f'{count_word(n, "was", "were")} renumbered there because that '
+            f'code moved, and {count_word(n, "that ruling", "those rulings")} '
             f'did not carry</b>: {named}{more}. '
-            f'{"They ask" if many else "It asks"} you again on '
+            f'{count_word(n, "It asks", "They ask")} you again on '
             f'{esc(successor)}&#39;s own queue.</span>')
 
 
@@ -888,7 +892,8 @@ def _qcard(rank: int, q: dict, sug, cluster, slug: str,
             f'<code>{esc(m["file"])}:{esc(m["line"])}</code>'
             for m in cluster["members"] if m["anchor"] != q["anchor"])
         evid += (f'{" · " if evid else ""}in duplicate cluster '
-                 f'<b>{esc(cluster["id"])}</b> ({esc(cluster["size"])} copies; '
+                 f'<b>{esc(cluster["id"])}</b> ({esc(cluster["size"])} '
+                 f'{count_word(cluster["size"], "copy", "copies")}; '
                  f'the others: {peers})')
     if evid:
         w.append(f'<div class="evid">{evid}</div>')
@@ -1019,11 +1024,11 @@ def ratify_screen(draft: dict, duplication: dict,
         parts = []
         if n_q:
             parts.append(count_phrase([(n_q, "flagged unit")])
-                         + f' still need{"" if n_q != 1 else "s"} your '
+                         + f' still {count_word(n_q, "needs", "need")} your '
                            f'ruling')
         if n_g:
             parts.append(count_phrase([(n_g, "bulk group")])
-                         + f' {"are" if n_g != 1 else "is"} still to accept')
+                         + f' {count_word(n_g, "is", "are")} still to accept')
         if parts:
             still = (" and ".join(parts) + " — the accept-all file above "
                      "rules every one of them.")
@@ -1070,26 +1075,34 @@ def ratify_screen(draft: dict, duplication: dict,
     # markup: the dup-rate is a FORMULA (distinct duplicate sites over
     # fingerprinted units) and states its method like every other derived
     # number (the .method style rides the shell this screen lives in)
-    for value, label in [
-            (stats.get("units", len(units)), "units"),
+    # each chip is (value, label when exactly one, label otherwise); the
+    # dup-rate is a percentage, so its two labels are the same text
+    pct_label = ('units in duplicate clusters '
+                 '<span class="method modeled" title="computed from a formula, '
+                 'not measured — distinct duplicate sites ÷ fingerprinted '
+                 'units">MODELED</span>')
+    for value, one, many in [
+            (stats.get("units", len(units)), "unit", "units"),
             (stats.get("families", ""),
              '<span title="units sharing the same structural shape, '
+             'grouped by the scan">structural family</span>',
+             '<span title="units sharing the same structural shape, '
              'grouped by the scan">structural families</span>'),
-            (stats.get("roles", {}).get("structure_owner", 0), "structure owners"),
-            (stats.get("roles", {}).get("filler", 0), "fillers"),
+            (stats.get("roles", {}).get("structure_owner", 0),
+             "structure owner", "structure owners"),
+            (stats.get("roles", {}).get("filler", 0), "filler", "fillers"),
             # the remainder named: owners + fillers do not sum to units,
             # so without this chip every run would show an unlabeled gap
             (max(0, stats.get("units", len(units))
                  - stats.get("roles", {}).get("structure_owner", 0)
-                 - stats.get("roles", {}).get("filler", 0)), "other roles"),
-            (f"{round(dup_rate * 100, 1)}%", 'units in duplicate clusters '
-             '<span class="method modeled" title="computed from a formula, '
-             'not measured — distinct duplicate sites ÷ fingerprinted '
-             'units">MODELED</span>'),
+                 - stats.get("roles", {}).get("filler", 0)),
+             "other role", "other roles"),
+            (f"{round(dup_rate * 100, 1)}%", pct_label, pct_label),
             (sum(1 for c in dup.get("clusters", [])
-                 if not is_same_site(c)), "duplicate clusters")]:
+                 if not is_same_site(c)),
+             "duplicate cluster", "duplicate clusters")]:
         w(f'<div class="chip"><b>{esc(str(value))}</b>'
-          f'<span>{label}</span></div>')
+          f'<span>{count_word(value, one, many)}</span></div>')
     w("</div>")
 
     # the cap is computed BEFORE the progress bar so the bar counts what
@@ -1104,7 +1117,8 @@ def ratify_screen(draft: dict, duplication: dict,
                   f' drawn · {len(queue)} need your ruling')
 
     w(f'<div class="queuebar"><b>{len(queue)} of {len(units)}</b> '
-      f'{_term("units", "def-unit", slug)} need a human ruling '
+      f'{_term(count_word(len(units), "unit", "units"), "def-unit", slug)} '
+      f'{count_word(len(queue), "needs", "need")} a human ruling '
       f'({round(100 * len(queue) / max(1, len(units)), 1)}%); everything '
       f'else is bulk-acceptable below. '
       f'{_term("Your ruling", "def-ruling", slug)} is the authority here '
@@ -1158,7 +1172,8 @@ def ratify_screen(draft: dict, duplication: dict,
             head += f" → declared “{declared}”"
         w('<div class="card"><div class="hd">')
         w(f"<b>{esc(head)}</b>"
-          f'<span class="count">{esc(g["count"])} units</span>')
+          f'<span class="count">{esc(g["count"])} '
+          f'{count_word(g["count"], "unit", "units")}</span>')
         w(_radio("bulk", f"g{i}", [("accept", "accept all", True),
                                    ("reject", "reject group", False)], slug))
         w("</div><details><summary>members</summary><ul class=\"members\">")
@@ -1228,9 +1243,15 @@ def ratify_screen(draft: dict, duplication: dict,
                          if not is_same_site(c)]
         site_set = {(m["file"], str(m.get("line"))) for c in real_clusters
                     for m in distinct_sites(c)}
-        w(f'<p class="sub appendix">{len(site_set)} duplicated code sites '
-          f'among {esc(dstats.get("units_with_snippets", 0))} fingerprinted '
-          f'units sit in {len(real_clusters)} near-duplicate clusters '
+        n_sites = len(site_set)
+        n_snippets = dstats.get("units_with_snippets", 0)
+        n_real = len(real_clusters)
+        w(f'<p class="sub appendix">{n_sites} '
+          f'{count_word(n_sites, "duplicated code site", "duplicated code sites")} '
+          f'among {esc(n_snippets)} '
+          f'{count_word(n_snippets, "fingerprinted unit", "fingerprinted units")} '
+          f'{count_word(n_sites, "sits", "sit")} in {n_real} '
+          f'{count_word(n_real, "near-duplicate cluster", "near-duplicate clusters")} '
           f'(same-site descriptions excluded). LEGACY or duplicated is a '
           f'state, not a verdict — each cluster below shows the safe way '
           f'out.</p>')
@@ -1240,10 +1261,12 @@ def ratify_screen(draft: dict, duplication: dict,
     phantom_cluster_n = sum(1 for c in dup.get("clusters", [])
                             if is_same_site(c))
     if phantom_cluster_n:
-        w(f'<p class="sub appendix">{phantom_cluster_n} same-site scan artifact'
-          f'{"s" if phantom_cluster_n != 1 else ""} excluded — units that '
-          f'described one code site, not copies; they are not duplication '
-          f'and carry no merge action.</p>')
+        w(f'<p class="sub appendix">{phantom_cluster_n} same-site scan '
+          f'{count_word(phantom_cluster_n, "artifact", "artifacts")} '
+          f'excluded — units that '
+          f'described one code site, not copies; '
+          f'{count_word(phantom_cluster_n, "it is", "they are")} not duplication '
+          f'and {count_word(phantom_cluster_n, "carries", "carry")} no merge action.</p>')
     for c in dup.get("clusters", []):
         if is_same_site(c):
             continue      # a phantom never gets a "copies" card or a CTA
@@ -1258,7 +1281,8 @@ def ratify_screen(draft: dict, duplication: dict,
                 by_site[(m["file"], str(m.get("line")))] = m
         sites = list(by_site.values())
         w('<div class="card"><div class="hd">'
-          f'<b>{esc(c["id"])}</b><span class="count">{len(sites)} copies · '
+          f'<b>{esc(c["id"])}</b><span class="count">{len(sites)} '
+          f'{count_word(len(sites), "copy", "copies")} · '
           f'similarity {esc(c["mean_similarity"])} · drift {esc(c["mean_drift"])}'
           "</span></div><ul class=\"members\">")
         for m in sites:

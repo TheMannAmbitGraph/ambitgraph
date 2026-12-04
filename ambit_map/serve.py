@@ -290,9 +290,8 @@ class MapState:
         # ONE clock for the whole idle mechanism -- every handler stamp
         # of last_request AND the watchdog's own elapsed-time check read
         # THIS callable, never time.monotonic directly in two places that
-        # could then be given two different clocks in a test (the
-        # tools/suite_lock.py rule this program already follows elsewhere:
-        # inject the whole clock, or none of it). Defaults to the real
+        # could then be given two different clocks in a test (inject the
+        # whole clock, or none of it). Defaults to the real
         # clock; a test constructs its own MapState (via build_server's
         # own clock= passthrough) to inject a fake one.
         self._clock = clock
@@ -713,7 +712,9 @@ def _not_found_page(state, now_iso, path):
 
 
 def _too_long_page(state, now_iso):
-    return reg.TOO_LONG_TITLE + "\n\n" + reg.TOO_LONG_LEAD.format(limit=MAX_PARAM_CHARS)
+    return reg.TOO_LONG_TITLE + "\n\n" + reg.TOO_LONG_LEAD.format(
+        limit=MAX_PARAM_CHARS,
+        character_word=reg.count_word(MAX_PARAM_CHARS, "character", "characters"))
 
 
 # ---------------------------------------------------------------------------
@@ -1187,11 +1188,10 @@ def render_once(plan, result, model) -> str:
 # ---------------------------------------------------------------------------
 # the serve file -- the file a re-attach probe reads
 #
-# <out_dir>/serve.json. Write-beside-then-replace -- the SAME idiom
-# tools/suite_lock.py's own write_holder uses (a name this file cannot
-# import: this program's own import wall forbids reaching outside
-# ambit_map/stdlib, so the idiom is repeated by value, not shared, per the
-# module docstring's own "NOT COPIED" ledger). A reader (a re-attach probe,
+# <out_dir>/serve.json. Write-beside-then-replace: the write-then-rename idiom
+# is repeated here by value, because this program's import wall forbids
+# reaching outside ambit_map/stdlib, so it cannot be shared (see the module
+# docstring's "NOT COPIED" ledger). A reader (a re-attach probe,
 # a crash mid-write) can never observe a partially written file: os.replace
 # is atomic on both platforms this program runs on.
 # ---------------------------------------------------------------------------

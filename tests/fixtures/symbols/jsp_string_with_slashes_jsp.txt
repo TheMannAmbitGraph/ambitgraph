@@ -1,0 +1,6 @@
+<%!
+    public String urlOf() {
+        String s = "http://example.com"; // trailing real comment
+        return s;
+    }
+%>

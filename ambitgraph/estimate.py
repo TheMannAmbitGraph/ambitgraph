@@ -39,6 +39,7 @@ from pathlib import Path
 from .config import DEFAULT_MODELS
 from .cockpit import RATES
 from .emit import ROLES_JOB_MEMBERS
+from .explain import count_word
 
 # Per stage, TWO MEASURED (tokens-per-byte, output-token-share) pairs — one
 # from each calibration run — kept together so each band endpoint stays
@@ -225,13 +226,19 @@ def predict_delta_roles_jobs(changed_files, baseline_dir) -> dict:
 
     band = _job_band(len(known_families), len(known_files), len(new_files),
                      known_chunk_jobs=known_chunk_jobs)
+    families_word = count_word(band["known_families"], "family", "families")
+    known_word = count_word(len(known_files), "file", "files")
+    jobs_word = count_word(band["known_chunk_jobs"], "job", "jobs")
+    new_word = count_word(len(new_files), "file", "files")
+    touch_word = count_word(len(new_files), "touches", "touch")
     band["basis"] = (
-        f"MEASURED: {band['known_families']} famil"
-        f"{'y' if band['known_families'] == 1 else 'ies'} touched by "
-        f"{len(known_files)} changed file(s) already in the baseline map — "
+        f"MEASURED: {band['known_families']} {families_word} touched by "
+        f"{len(known_files)} changed {known_word} already in the baseline "
+        f"map — "
         f"those families' own member counts chunk (like emit_roles, "
-        f"{ROLES_JOB_MEMBERS}/job) to {band['known_chunk_jobs']} job(s). "
-        f"ASSUMED: {len(new_files)} new file(s) (no baseline record) touch "
+        f"{ROLES_JOB_MEMBERS}/job) to {band['known_chunk_jobs']} {jobs_word}. "
+        f"ASSUMED: {len(new_files)} new {new_word} (no baseline record) "
+        f"{touch_word} "
         f"families at the same rate ({band['density']}/file) as the known "
         f"changed files, and the family->job chunking overhead seen across "
         f"six real runs (up to {FAMILY_JOB_RATIO_HIGH:.4f}x) may repeat — "
@@ -283,10 +290,12 @@ def estimate_scan(census: dict, models: dict | None = None,
              f"(widened +/-{int(MARGIN * 100)}%); ASSUMED the repo "
              "behaves like the calibration runs")
     if roles_jobs is not None:
+        hi_tokens = CALIBRATION_ROLES_DELTA['hi'][0]
         basis += (
             f"; DELTA ROLES priced per family job, not bytes: MEASURED two "
             f"endpoints ({CALIBRATION_ROLES_DELTA['lo'][0]:,.2f} / "
-            f"{CALIBRATION_ROLES_DELTA['hi'][0]:,.2f} tokens per job, "
+            f"{hi_tokens:,.2f} "
+            f"{count_word(hi_tokens, 'token', 'tokens')} per job, "
             f"run-a-delta3 / run-a-delta2) MODELED onto a predicted "
             f"{roles_jobs['low']}-{roles_jobs['high']} job band")
     return {
@@ -300,7 +309,8 @@ def estimate_scan(census: dict, models: dict | None = None,
 def format_estimate(band: dict) -> str:
     mb = band["bytes"] / 1e6
     lines = [
-        f"cost estimate for {band['files']} files (~{mb:.1f} MB)"
+        f"cost estimate for {band['files']} "
+        f"{count_word(band['files'], 'file', 'files')} (~{mb:.1f} MB)"
         + ("  [batch mode]" if band["batch"] else ""),
         "",
         f"  MODELED band:  ${band['low']:.2f} - ${band['high']:.2f}"

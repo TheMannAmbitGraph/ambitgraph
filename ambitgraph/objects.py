@@ -50,6 +50,7 @@ from pathlib import Path
 
 from . import __version__
 from . import edges
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from . import jsobjects
 from . import pycalls
 from . import symbols
@@ -983,13 +984,15 @@ def build_object_schema_artifact(repo, manifest: list, cfg, *,
             # direction is known but unstated is worse than no number.
             "record_admission": {
                 "rule": (f"a dict literal whose every key is a plain string, "
-                         f"with at least {RECORD_MIN_KEYS} keys, admitted when "
+                         f"with at least {RECORD_MIN_KEYS} "
+                         f"{count_word(RECORD_MIN_KEYS, 'key', 'keys')}, admitted when "
                          f"read_at >= {RECORD_MIN_READS} and (built >= "
                          f"{RECORD_MIN_BUILDS} or read_at >= "
                          f"{RECORD_READ_WIDELY})"),
                 "built": "the number of places that construct the shape",
                 "read_at": (f"the number of distinct functions that read at "
-                            f"least {RECORD_KEYS_FOR_A_READ} distinct keys of "
+                            f"least {RECORD_KEYS_FOR_A_READ} distinct "
+                            f"{count_word(RECORD_KEYS_FOR_A_READ, 'key', 'keys')} of "
                             f"the shape. An UPPER BOUND per shape: without type "
                             f"inference, two shapes overlapping in that many "
                             f"keys can each collect the other's readers"),

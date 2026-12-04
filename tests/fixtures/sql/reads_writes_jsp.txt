@@ -1,0 +1,16 @@
+<%!
+    public String load() {
+        String sql = "SELECT * FROM garage_items WHERE id=1";
+        return sql;
+    }
+
+    public String loadAgain() {
+        String sql = "SELECT * FROM garage_items WHERE id=2";
+        return sql;
+    }
+
+    public String save() {
+        String sql = "INSERT INTO garage_items (name) VALUES ('x')";
+        return sql;
+    }
+%>

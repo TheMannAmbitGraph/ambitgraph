@@ -46,9 +46,14 @@ def _run(args, cwd=None):
     if os.environ.get("PYTHONPATH"):
         pp += os.pathsep + os.environ["PYTHONPATH"]   # append the caller's existing PYTHONPATH after it
     env = {**os.environ, "PYTHONPATH": pp}   # child env: os.environ with PYTHONPATH set
+    # the child is the ambitgraph command line, which sets its own streams to
+    # UTF-8 whatever the console code page is, so its output is read back as
+    # UTF-8: decoded in the locale's encoding, a path holding letters that
+    # encoding lacks is misread, or fails to decode and the output is lost
     try:
         return subprocess.run([sys.executable, "-P", "-m", "ambitgraph",
                                *args], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
                               timeout=300, cwd=cwd, env=env)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"'{args[0]}' timed out after 300s")   # names the subcommand that timed out

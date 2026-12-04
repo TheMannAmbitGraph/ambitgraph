@@ -69,6 +69,15 @@ Search finds a file by any part of its path, and functions and tables by name.
 The Library groups every file the scan read into families. The Graph draws one
 file and everything one hop from it, and every row in the Library opens it.
 
+A file below a folder named `scripts`, `bin` or `tools` is in the Scripts
+family, unless a rule read before the Scripts rule claims it: the tests rule is
+one, so `scripts/test_login.py` is not in Scripts. If your scripts live in a
+folder of another name, list that name under `script_dirs` in a config you pass
+with `--config`, for example `{"script_dirs": ["lantern"]}`: a listed name acts
+as a built-in one. With `ambit map`, the config you pass is used in place of
+the one the map writes for itself, `ambitgraph-map.config.json` in the map's
+output folder, so copy that file and add the key to the copy.
+
 Search does not find routes. No drawn connection is explained: nothing on the
 page says what a link between two files is for. There are no written
 explanation pages.

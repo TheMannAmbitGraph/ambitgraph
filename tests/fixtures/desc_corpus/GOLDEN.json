@@ -1,0 +1,297 @@
+{
+ "files": {
+  "beyond_head_window/sample.java": {
+   "desc": "",
+   "sha256": "f145c2245c0e3998b52baddabea7d1781d7d120951c921223c547195637f682d"
+  },
+  "beyond_head_window/sample.jsp": {
+   "desc": "",
+   "sha256": "18bd60f02c3c50a5b2d751a857e97ab438f6c9328e0b14f0e1d6547410176dd4"
+  },
+  "beyond_head_window/sample.jspf": {
+   "desc": "",
+   "sha256": "6cbde8881f22eaa2ecbff393b6ed9aad8241de8bd7b35231f59b088329370384"
+  },
+  "beyond_head_window/sample.py": {
+   "desc": "",
+   "sha256": "440ad296542cfbe1a5c15fae96d33bf59889d4598bf73346c3dac5a07712751c"
+  },
+  "block_fallback/sample.cjs": {
+   "desc": "Totals the discount code for the active session.",
+   "sha256": "e97d9c6be033b12c028d4ad3f78f1e179b0f11cef9d9ac0ee4f856b84e945b96"
+  },
+  "block_fallback/sample.js": {
+   "desc": "Totals the discount code for a batch run.",
+   "sha256": "ebba12de541e05e93e99ddb014f116c7baa5b7653d928a1ca767513637fa1e99"
+  },
+  "block_fallback/sample.jsx": {
+   "desc": "Totals the discount code for the current workspace.",
+   "sha256": "6c3b57af1640de8c18812945b31d0ca0064fc371b26d7fb7e50a3c3064de23c3"
+  },
+  "block_fallback/sample.mjs": {
+   "desc": "Totals the discount code for the default locale.",
+   "sha256": "40fffc2f2476fb945a4f1faa92303bb57fc68bfe1d167ff9b2a293a47572480d"
+  },
+  "block_fallback/sample.ts": {
+   "desc": "Totals the discount code for a scheduled run.",
+   "sha256": "c760e79eda83b8893ccdc58e36f0d0f826cca1c535bcfaa7636aa23b5fc5fbca"
+  },
+  "block_fallback/sample.tsx": {
+   "desc": "Totals the audit trail entry for one order.",
+   "sha256": "c35909fa57afe5950d66301cee7dfca8802cabcdbb6d4c794996bcbbad51e986"
+  },
+  "bom_led/sample.cjs": {
+   "desc": "against the expected schema before it reaches the import queue.",
+   "sha256": "96d4af8667282b342c6b7a75ec5e20f373b7775dc22489d0d9b312c8d144f40d"
+  },
+  "bom_led/sample.java": {
+   "desc": "Totals the batch outcome for the default locale.",
+   "sha256": "24d46936aa955c25177d134533addfb338d74519932ccdf8a75e0471ad167e75"
+  },
+  "bom_led/sample.js": {
+   "desc": "nearest cent using the currency's configured decimal precision.",
+   "sha256": "527518575ca0dc1faf5a2cafd4f1e61aa729a70fd02c8f005d57887418686314"
+  },
+  "bom_led/sample.jsp": {
+   "desc": "Totals the batch outcome for the current page.",
+   "sha256": "8cbf9f53502f8361544892638c2a036085b919c2f40b221ce82f16f1b864f020"
+  },
+  "bom_led/sample.jspf": {
+   "desc": "Totals the batch outcome for a batch run.",
+   "sha256": "b0473ed6149040e1f8434221216f48c141a5e61c394bf2107e6fc51011d64781"
+  },
+  "bom_led/sample.jsx": {
+   "desc": "the dashboard widget's data is still loading from the cache.",
+   "sha256": "16de0321ce1470809993e0398d98ec15e0f3f62bc49017c6471f381da0331b07"
+  },
+  "bom_led/sample.mjs": {
+   "desc": "back into its canonical absolute URL form for the crawler.",
+   "sha256": "badc141ee54c3eea34a04d9df2a36841048f843040539f5dccee1506ad5a67d4"
+  },
+  "bom_led/sample.py": {
+   "desc": "Totals the batch outcome for the active session.",
+   "sha256": "4823b9f0374af63c433be046cee2d90048aa61f2d1bac052a5e908ef5c9cd16e"
+  },
+  "bom_led/sample.sh": {
+   "desc": "Totals the batch outcome for a scheduled run.",
+   "sha256": "e1f23ebcc0d34e942724e4aef9febb446b13f43eeced6494051f01f6bacd0161"
+  },
+  "bom_led/sample.sql": {
+   "desc": "Totals the phone number for the active tenant.",
+   "sha256": "49aeb77f1b7757d03be0351fce228d2c7f3a46c07800a78c61dab043610dcea3"
+  },
+  "bom_led/sample.ts": {
+   "desc": "status code from the shared lookup table used across the app.",
+   "sha256": "ca8d8b5c8b028e91fa566c79fe67702f15bbbe9e03a26901144e4a2f8cbf787b"
+  },
+  "bom_led/sample.tsx": {
+   "desc": "to show when a results list has no matching rows to render.",
+   "sha256": "d1e10f1acf46649936c47cce201911a136cba79471a567b9d51d86e6d5341bfc"
+  },
+  "bom_shebang/sample.sh": {
+   "desc": "Totals the phone number for a single request. Totals the phone number for the nightly job.",
+   "sha256": "281a86c9d151d17bd57cc5e484e1c89fb09abb1cde6adca4761b0c1fb62d35a1"
+  },
+  "cap_240/sample.js": {
+   "desc": "Resolves the shipping estimate for a cart by combining the carrier rate table with the destination zone and the selected service level. It falls back to a flat rate when no carrier quote is available within the timeout window, and it logs\u2026",
+   "sha256": "495f5e47139b75f25c01882261672e403c3955d98e73d2d9b6a50fcbfec69823"
+  },
+  "cap_240/sample.py": {
+   "desc": "Computes the monthly billing summary for every active account. It aggregates line items across subscriptions, applies the correct tax rate for each billing region, and rounds the final total to two decimal places before handing it to the\u2026",
+   "sha256": "24b105a0dbd787ddbbf6e52cea6f183fe7b9546370e0b4fcc9a510b7773267ee"
+  },
+  "cap_240/sample.sh": {
+   "desc": "Rotates the nightly backup archive for the primary database and verifies the checksum of each rotated file before it is uploaded to cold storage. Older archives past the retention window are removed once the newest copy has been verified\u2026",
+   "sha256": "053b33c5c0a9cf185f24b8909b6826042c0888468e242ed3231a921d681c7dd2"
+  },
+  "decoration/sample.java": {
+   "desc": "Totals the phone number for a batch run.",
+   "sha256": "af1b21c6f4ee26831ab9617933df1aaee1c0f7b19e69b4fb9a242a48d13d1dee"
+  },
+  "decoration/sample.js": {
+   "desc": "Totals the phone number for the current page. ======",
+   "sha256": "65406dbdce06f1cfe2b4e511483ccedfc2429bf2bb3e956437f0b378e5158842"
+  },
+  "empty_of_words/sample.cjs": {
+   "desc": "",
+   "sha256": "033f13385731247b59d8ad2319d04ff63f5ec557f9082dc05f1aaaccb55172db"
+  },
+  "empty_of_words/sample.java": {
+   "desc": "",
+   "sha256": "a1bcb3c5770a036c45247d86f20033d9b15bc90f9e1ab0d99f5b60d9c46629a4"
+  },
+  "empty_of_words/sample.js": {
+   "desc": "",
+   "sha256": "033f13385731247b59d8ad2319d04ff63f5ec557f9082dc05f1aaaccb55172db"
+  },
+  "empty_of_words/sample.jsp": {
+   "desc": "",
+   "sha256": "b215474d95f788fab81bf5e569cba10bbaf486a238edcc97f961577bccd82589"
+  },
+  "empty_of_words/sample.jspf": {
+   "desc": "",
+   "sha256": "b215474d95f788fab81bf5e569cba10bbaf486a238edcc97f961577bccd82589"
+  },
+  "empty_of_words/sample.jsx": {
+   "desc": "",
+   "sha256": "033f13385731247b59d8ad2319d04ff63f5ec557f9082dc05f1aaaccb55172db"
+  },
+  "empty_of_words/sample.mjs": {
+   "desc": "",
+   "sha256": "033f13385731247b59d8ad2319d04ff63f5ec557f9082dc05f1aaaccb55172db"
+  },
+  "empty_of_words/sample.py": {
+   "desc": "",
+   "sha256": "4e88a0262858a8151f0e428ff98ecdc844e1a2bd751c035a63e082bf390d4475"
+  },
+  "empty_of_words/sample.sh": {
+   "desc": "",
+   "sha256": "1cb3216ac8c762660397339cf477019f2467b3d1de92ea4cc9d74637f0536a30"
+  },
+  "empty_of_words/sample.sql": {
+   "desc": "",
+   "sha256": "7b1211f7b046a9ba976f0c0d433e64c3d9ed7a5a5f6c5469367501bc5850860e"
+  },
+  "empty_of_words/sample.ts": {
+   "desc": "",
+   "sha256": "44395bee62f04b67344c8db65fa79781599e26d173c3c296c14795bb9bd79bbb"
+  },
+  "empty_of_words/sample.tsx": {
+   "desc": "",
+   "sha256": "44395bee62f04b67344c8db65fa79781599e26d173c3c296c14795bb9bd79bbb"
+  },
+  "first_match_anywhere/sample.java": {
+   "desc": "Totals the invoice lines for the current page.",
+   "sha256": "96497c5c296cf7cf0131f842b6d5732fd51db999e8bf19bff31e2e2ec2306bf8"
+  },
+  "first_match_anywhere/sample.jsp": {
+   "desc": "Totals the invoice lines for a single request.",
+   "sha256": "19c173c800bee6331ba446313c822483f223ef80a5acba1c9746a126bfef8fb6"
+  },
+  "first_match_anywhere/sample.jspf": {
+   "desc": "Totals the invoice lines for the nightly job.",
+   "sha256": "e34e7f9c3c8c8d3ed77634e9366c4cadba6fb19051d90854f9103b313bc1bb35"
+  },
+  "first_match_anywhere/sample.py": {
+   "desc": "Totals the invoice lines for a batch run.",
+   "sha256": "a51ab48377d3b0bef608f6a55cbf8548079cbe1c6d14c52bcbd455d7fa8a33f2"
+  },
+  "java_line_run_fallback/sample.java": {
+   "desc": "Totals the shipping label for the active tenant. Totals the shipping label for a single request.",
+   "sha256": "4857b02a74756274b7f31f5fb4c170f67942fef4184d05f2d9c787e153a17a3a"
+  },
+  "javadoc_top/sample.java": {
+   "desc": "Totals the shipping label for one order.",
+   "sha256": "39ec8105de24e62796f2623cee1237ac9e64eafa275ea5743125b6cb3947caf0"
+  },
+  "leading_line_run/sample.cjs": {
+   "desc": "Normalizes the uploaded CSV header row so later steps can match columns by name instead of position.",
+   "sha256": "731ede921832a4cfe094218abc3a56bb4dac04cbf6c7f03458cc82b6f9351495"
+  },
+  "leading_line_run/sample.java": {
+   "desc": "Collapses duplicate login attempts from the same device into one entry for the security log.",
+   "sha256": "3823e371bf342ab818c9e5b23f7fadc976b9672bbcf55b9df2cace55ecde0c74"
+  },
+  "leading_line_run/sample.js": {
+   "desc": "Builds the audit trail entry for a record update, capturing the actor and the fields that changed.",
+   "sha256": "31dd0bea88afb2f6129724e0690f52622be67617e7299d5bdaa31ee34eedcb0f"
+  },
+  "leading_line_run/sample.jsx": {
+   "desc": "Schedules the retry for a failed webhook delivery using an exponential backoff with a fixed ceiling.",
+   "sha256": "de7e1edd350e6be55500c7104cd46701a9d70d92bec0920aac0a4e2bcf77dfe3"
+  },
+  "leading_line_run/sample.mjs": {
+   "desc": "Resolves the shipping rate for a cart by combining the carrier table with the destination zone.",
+   "sha256": "5c29ce28452d034ec333795c660d5c8ff071b1867194988d8969c3a40b35a636"
+  },
+  "leading_line_run/sample.ts": {
+   "desc": "Summarizes the nightly batch outcome into a single status line for the operations dashboard.",
+   "sha256": "1adefcf84c13f17daca5caa720a2da356d2367c661de8aa70ea0c69e7c904484"
+  },
+  "leading_line_run/sample.tsx": {
+   "desc": "Converts a stored currency amount into the viewer's locale using the cached exchange rate table.",
+   "sha256": "d048a6778803cd48cac8e90d8073d075ca2fc9f8172fd93bf4f825ac997accf2"
+  },
+  "line_run_beyond_window/sample.java": {
+   "desc": "",
+   "sha256": "02994b5200956de024c15e9061f890ff8074e40586bafa0d1557780594e3bd1b"
+  },
+  "line_run_beyond_window/sample.js": {
+   "desc": "",
+   "sha256": "86c22a4a71a0e943de11648946e647c77327fcd88b9d92aadbd08160ce5add66"
+  },
+  "line_run_beyond_window/sample.sh": {
+   "desc": "",
+   "sha256": "a81b28f72e7a85f4ce92b36f73186be4dbc31602f690fd0bdb56cf9eeda52d53"
+  },
+  "line_run_beyond_window/sample.sql": {
+   "desc": "",
+   "sha256": "103553ab9b70af38405a2fa35c6e1d5b1531d5b5a6f010e0d6ecbfe3898ed099"
+  },
+  "line_run_beyond_window/sample.ts": {
+   "desc": "",
+   "sha256": "c588e266109a65ddf3d2be93f8d276e2c79d068bc0cf2413ab52ea50536cc28b"
+  },
+  "line_run_then_block/sample.cjs": {
+   "desc": "Totals the shipping label for the active session.",
+   "sha256": "cd83ee5f1f8edb89a0a3b12f20479c9f2667c87d56c90f3c21851435ae7385fd"
+  },
+  "line_run_then_block/sample.js": {
+   "desc": "Totals the shipping label for the nightly job.",
+   "sha256": "90b3665bafd9f895f8f0b6ae83293c04518b20a5984c388748441a8f6fd7ea58"
+  },
+  "line_run_then_block/sample.jsx": {
+   "desc": "Totals the shipping label for a scheduled run.",
+   "sha256": "a6626cb47a41c9ba720fc70e9f54743e291ac5a1648dd3d9909c6a10c61435e4"
+  },
+  "line_run_then_block/sample.mjs": {
+   "desc": "Totals the shipping label for a batch run.",
+   "sha256": "b6ea38993a27858234c67ab306344e3420c6e255a38aff8b2667d3f536ce7c20"
+  },
+  "line_run_then_block/sample.ts": {
+   "desc": "Totals the discount code for the active tenant.",
+   "sha256": "678e49619cd13a142eee7056b9144dbbca74829b107c185d66140a1dd1888334"
+  },
+  "line_run_then_block/sample.tsx": {
+   "desc": "Totals the discount code for the nightly job.",
+   "sha256": "1346e3b5943d1bd89e92db6b0db34ac300201d70e38f8fee4547e6aa6961fd83"
+  },
+  "no_shebang_run/sample.sh": {
+   "desc": "Totals the pagination links for the current workspace. Totals the pagination links for a scheduled run. Totals the batch outcome for one order.",
+   "sha256": "fc5cad04194f242f2f469275bbc9aa00799716a80881281658d88df0075e3263"
+  },
+  "no_shebang_run/sample.sql": {
+   "desc": "Totals the batch outcome for the active tenant. Totals the batch outcome for a single request. Totals the batch outcome for the nightly job.",
+   "sha256": "ca230faae27ef8a33074e57fcd95aac617f9e93f3d2ba522c16a9e031257f7c6"
+  },
+  "shebang_skip/sample.sh": {
+   "desc": "Totals the pagination links for the current page. Totals the pagination links for a batch run.",
+   "sha256": "c55652a5c2dc007fa4ca22fc6983be7a59090809f4b28f54dfa614dce4294a3a"
+  },
+  "shebang_skip/sample.sql": {
+   "desc": "Totals the pagination links for the default locale. Totals the pagination links for the active session.",
+   "sha256": "3fc4b75829b9a201a0216483d8682e59799c348105e4194f3d860d705493453a"
+  },
+  "single_quote_docstring/sample.py": {
+   "desc": "Totals the pagination links for the nightly job.",
+   "sha256": "81e41ba8eee10917fb27a2479f93a84118fefb4eea17307f667cf91a3c1d8a9d"
+  },
+  "single_star_licence_only/sample.java": {
+   "desc": "",
+   "sha256": "1d8d745719949f0c23435f34959c9a5ed075d5e0cfcd7cb64c82e3945972fb79"
+  },
+  "top_block/sample.jsp": {
+   "desc": "Totals the invoice lines for one order.",
+   "sha256": "2d155c51c7ecb19c52472e8db36490dca0028ade3f2d9e8a384f5b91fddcaa0b"
+  },
+  "top_block/sample.jspf": {
+   "desc": "Totals the invoice lines for the active tenant.",
+   "sha256": "9b1989cc27764a191b642ca7f29ec32e35dac2e03d759997b8ea0cbf0156f9bf"
+  },
+  "triple_quote_kinds/sample.py": {
+   "desc": "Totals the pagination links for a single request.",
+   "sha256": "0bf6cf9170b15a81bd5e4f603593987f5b0bedf2fe9455bcfca73998a845c493"
+  }
+ },
+ "producer": "ambitgraph.symbols.extract_desc"
+}

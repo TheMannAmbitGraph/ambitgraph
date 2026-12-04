@@ -77,6 +77,32 @@ def count_phrase(shown, total, noun):
 
 
 # ---------------------------------------------------------------------------
+# count_word
+# ---------------------------------------------------------------------------
+
+
+def count_word(count, one, many):
+    """Return the word that agrees with a count: `one` for exactly one, `many` otherwise.
+
+    Logic: this package's one chooser for a text built in code. A noun, the
+    verb that agrees with it and its pronoun take their number here, so a
+    count of one reads "1 file points at it" and every other count, zero
+    included, reads the plural ("0 files", "2 files point at them"). A
+    template constant written with a `noun(s)` marker is resolved instead by
+    inflect_counts below, against the number printed left of the marker; both
+    answer the same word for the same count. The contract is the same as the
+    ambitgraph package's own count_word, and this package keeps its own copy
+    because it imports nothing from that package.
+
+    @param count: the number the word agrees with (int)
+    @param one: the word for a count of exactly one, e.g. "file" or "points" (str)
+    @param many: the word for every other count, e.g. "files" or "point" (str)
+    @return: one of the two words (str)
+    """
+    return one if count == 1 else many
+
+
+# ---------------------------------------------------------------------------
 # The edge-kind registry
 # ---------------------------------------------------------------------------
 
@@ -226,9 +252,10 @@ _TEMPLATES = {
     # BINDING rather than a match: Java's exact-evidence tiers bind a
     # site through the caller's own imports and package, while every
     # lane's fallback tier matches a repo-unique name -- both are static
-    # reads of source text, and neither traces execution.
+    # reads of source text, and neither traces execution. {site_word} is
+    # the noun sentence() chooses for {n} with count_word.
     "calls": (
-        "{A} calls {B} at {n} site(s) — a static name binding, not a "
+        "{A} calls {B} at {n} {site_word} — a static name binding, not a "
         "traced call."),
     "table/read": "{A} reads the {t} table.",
     "table/write": "{A} writes the {t} table.",
@@ -609,8 +636,10 @@ def entry(key):
 # slots; "raw" (the literal path a net/fetch-route sentence names) is the
 # "unresolved" kind's slot reused with the same meaning: literal text read
 # from the source.
+# "site_word": the calls template's noun for {n}, which sentence() fills
+# itself, so a caller passes only the count.
 _SLOT_NAMES = ("A", "B", "n", "t", "kind", "raw", "name", "through", "target", "via", "prefix",
-              "rule", "tag", "channel", "system")
+              "rule", "tag", "channel", "system", "site_word")
 
 
 def _fill(template, slot_names, slots, raw_names=()):
@@ -649,12 +678,16 @@ def sentence(key, direction="outbound", **slots):
     """Fill the template. Every slot value goes through esc(). Slot
     substitution is str.replace over the literal _SLOT_NAMES tokens (never
     .format), so a brace inside hostile data cannot break it. Any token
-    the caller did not supply is replaced with "(unknown)". Never raises."""
+    the caller did not supply is replaced with "(unknown)". The noun that
+    follows {n} in the calls template is chosen here from {n} with
+    count_word, "site" at one and "sites" at every other count or when {n}
+    is missing. Never raises."""
     try:
         e = entry(key)
         if direction not in ("outbound", "inbound"):
             direction = "outbound"
         template = e["outbound_template"] if direction == "outbound" else e["inbound_template"]
+        slots = dict(slots, site_word=count_word(slots.get("n"), "site", "sites"))
         return _fill(template, _SLOT_NAMES, slots)
     except Exception:
         return entry("unknown")["outbound_template"]
@@ -1195,9 +1228,12 @@ def route_unknown_sentence(uid, line, why, path=""):
 # language-naming template -- no unit's story may ever claim
 # "JSP"/"Java"/"Python and JS", languages this scan may never have scanned.
 # Every zero clause is OMITTED by unit_story() below, never printed as a
-# bare 0.
-UNIT_STORY_LEAD = "{name} — {lang}, {lines} lines"
-UNIT_STORY_LEAD_NOLANG = "{name} — {lines} lines"
+# bare 0. The `noun(s)` markers in the clauses below are resolved by
+# unit_story() through inflect_counts; the {line_word}, {file_word} and
+# {point_word} slots are chosen there with count_word, since a verb has no
+# marker.
+UNIT_STORY_LEAD = "{name} — {lang}, {lines} {line_word}"
+UNIT_STORY_LEAD_NOLANG = "{name} — {lines} {line_word}"
 # This states only what the scan READ, never what the file HOLDS -- a
 # file can hold symbols this scan's own grammar gaps left unread (a
 # method inside an anonymous class body, an annotation type's own
@@ -1217,7 +1253,7 @@ UNIT_STORY_CLASSES = "{n} class(es)"
 # parameter (len(symbols) - f - c) carries the rest.
 UNIT_STORY_OTHER = "{n} other named symbol(s)"
 UNIT_STORY_TABLES = "touches {n} table(s)"
-UNIT_STORY_INBOUND = "{n} file(s) point at it"
+UNIT_STORY_INBOUND = "{n} {file_word} {point_word} at it"
 UNIT_STORY_NO_SYMS = "the scan could name no functions or classes in it"
 UNIT_STORY_DAMAGED = ("the edge planes did not load, so what it touches and "
                        "what points at it are unknown")
@@ -1271,14 +1307,21 @@ def unit_story(name, lang, lines, f, c, t, inbound, edges_damaged=False, other=0
     UNIT_STORY_NO_SYMS renders iff f == c == other == 0, which is
     iff len(u.symbols) == 0 when the caller passes other correctly. A unit
     with ONLY non-fn/class symbols says "the scan read N other named
-    symbol(s)" rather than claiming the scan named none."""
+    symbols" rather than claiming the scan named none.
+
+    Every count clause reads its own count: a clause written with a
+    `noun(s)` marker (the functions, classes, other symbols and tables, and
+    a caller's own class_word) is resolved by inflect_counts as soon as its
+    number is placed, before any repository name joins the sentence, so the
+    resolver never reads a name; the line count and the inbound clause,
+    whose verb agrees with its count, are worded by count_word."""
     holds_parts = []
     if _pos(f):
-        holds_parts.append(UNIT_STORY_FNS.format(n=f))
+        holds_parts.append(inflect_counts(UNIT_STORY_FNS.format(n=f)))
     if _pos(c):
-        holds_parts.append(class_word.format(n=c))
+        holds_parts.append(inflect_counts(class_word.format(n=c)))
     if _pos(other):
-        holds_parts.append(UNIT_STORY_OTHER.format(n=other))
+        holds_parts.append(inflect_counts(UNIT_STORY_OTHER.format(n=other)))
     segments = []
     if holds_parts:
         segments.append(UNIT_STORY_HOLDS.format(parts=" and ".join(holds_parts)))
@@ -1288,11 +1331,14 @@ def unit_story(name, lang, lines, f, c, t, inbound, edges_damaged=False, other=0
         segments.append(UNIT_STORY_DAMAGED)
     else:
         if _pos(t):
-            segments.append(UNIT_STORY_TABLES.format(n=t))
+            segments.append(inflect_counts(UNIT_STORY_TABLES.format(n=t)))
         if _pos(inbound):
-            segments.append(UNIT_STORY_INBOUND.format(n=inbound))
+            segments.append(UNIT_STORY_INBOUND.format(
+                n=inbound, file_word=count_word(inbound, "file", "files"),
+                point_word=count_word(inbound, "points", "point")))
     lead_tmpl = UNIT_STORY_LEAD if lang else UNIT_STORY_LEAD_NOLANG
-    lead = lead_tmpl.format(name=esc(name), lang=esc(lang), lines=esc(lines))
+    lead = lead_tmpl.format(name=esc(name), lang=esc(lang), lines=esc(lines),
+                            line_word=count_word(lines, "line", "lines"))
     # The lead (subject: the file) and the first segment (subject: the
     # scan) are two independent clauses -- "; " joins them the same way
     # it joins every later segment, whether or not the scan found
@@ -1334,16 +1380,17 @@ def _parse_ts(s):
 
 
 def _duration_phrase(total_seconds):
+    """An age in whole minutes, hours or days, its unit read by its count ("1 hour", "2 hours")."""
     if total_seconds < 60:
         return "less than a minute"
     minutes = int(total_seconds // 60)
     if minutes < 60:
-        return "{0} minute(s)".format(minutes)
+        return "{0} {1}".format(minutes, count_word(minutes, "minute", "minutes"))
     hours = int(total_seconds // 3600)
     if hours < 48:
-        return "{0} hour(s)".format(hours)
+        return "{0} {1}".format(hours, count_word(hours, "hour", "hours"))
     days = int(total_seconds // 86400)
-    return "{0} day(s)".format(days)
+    return "{0} {1}".format(days, count_word(days, "day", "days"))
 
 
 def age_phrase(generated_at, now_iso):
@@ -1865,7 +1912,7 @@ NOT_FOUND_TITLE = "No page at this address"
 NOT_FOUND_LEAD  = "Nothing is served at '{path}'. This map serves one page, at /."
 
 TOO_LONG_TITLE = "That address is too long to read"
-TOO_LONG_LEAD  = ("One value in that address is longer than {limit} characters. "
+TOO_LONG_LEAD  = ("One value in that address is longer than {limit} {character_word}. "
                   "Nothing was read and nothing was rendered — a link that long is "
                   "not one this map wrote, so it is refused rather than guessed at.")
 
@@ -1925,8 +1972,10 @@ OUT_INSIDE_REPO = ("the map's output directory {out} is inside the repository it
 # state file lives under that directory, so a stop command omitting it
 # searches the wrong place and finds no map while the server holds its port.
 # The instruction is runnable as printed unless it carries <folder>.
+# {minute_word} is the noun for {minutes}, "minute" at one and "minutes" at
+# every other count, chosen with count_word by daemon.open_line.
 DAEMON_OPEN = ("map open at {url} — running in the background; it stops on its own "
-               "{minutes} minutes after the last page is closed, or stop it now with: "
+               "{minutes} {minute_word} after the last page is closed, or stop it now with: "
                "{cmd} {repo}{out} --stop")
 # The same line for a span that never ends. A countdown sentence with the span
 # interpolated reads "stops on its own 0 minutes after the last page is closed"
@@ -1949,10 +1998,12 @@ DAEMON_PORT_TAKEN = ("port {port} was busy with something else — serving on {b
 # ambit_map/cli.py via PRODUCT_IDLE_MINUTES, and ambitgraph/cli.py for both
 # `map` and `mapllm` -- default to 30, so the countdown is the ordinary case
 # and the no-timeout line is what an explicit 0 or less asks for.
+# {minute_word} agrees with {idle_minutes}, chosen with count_word by
+# daemon's status line.
 DAEMON_STATUS = ("running: pid {pid} at {url}, tree {fingerprint}, "
                   "engine {engine} ({engine_fingerprint}), no timeout")
 DAEMON_STATUS_IDLE = ("running: pid {pid} at {url}, idle {age}s of {idle_minutes} "
-                       "minutes, tree {fingerprint}, engine {engine} ({engine_fingerprint})")
+                       "{minute_word}, tree {fingerprint}, engine {engine} ({engine_fingerprint})")
 # cmd_map's --foreground path, finding a live daemon built by a different
 # engine, stops it and starts fresh rather than refusing -- this is the
 # ONE line that disclosure prints. An old engine this process could not
@@ -2194,10 +2245,12 @@ def supabase_unknown_sentence(uid, line, why):
 def supabase_summary(n, m):
     """PLAIN TEXT (library renders it through _note, which escapes). m >= n
     is the all-validated wording -- m can never exceed n, and >= rather than
-    == means an impossible count still says something true."""
+    == means an impossible count still says something true. The table(s)
+    marker is resolved against n by inflect_counts; only the two counts are
+    placed in the template, so the resolver reads no repository text."""
     if m >= n:
-        return SUPABASE_SUMMARY_ALL.format(n=n)
-    return SUPABASE_SUMMARY_PARTIAL.format(n=n, m=m)
+        return inflect_counts(SUPABASE_SUMMARY_ALL.format(n=n))
+    return inflect_counts(SUPABASE_SUMMARY_PARTIAL.format(n=n, m=m))
 
 
 # ---------------------------------------------------------------------------
@@ -2291,6 +2344,20 @@ ENVELOPE_CLAUSE = "{n} file(s) — above the ~{env} this map is timed for"
 SIZE_ENVELOPE_BOUND = ("size envelope — this repository has {n} file(s); the map is timed "
                        "for about {env}: it took {t}s.")
 
+
+def size_envelope_bound(n, env, t):
+    """SIZE_ENVELOPE_BOUND filled, its file(s) marker resolved against n by inflect_counts.
+
+    Only the three numbers are placed in the template, so the resolver reads
+    no repository text.
+
+    @param n: the repository's eligible file count (int)
+    @param env: the file count the map is timed for (int)
+    @param t: the seconds the scan took, already formatted (str)
+    @return: the bound's sentence (str)
+    """
+    return inflect_counts(SIZE_ENVELOPE_BOUND.format(n=n, env=env, t=t))
+
 SCAN_TIMED_OUT = ("AmbitGraph stopped after {t}s — {clause} scope the scan with --config "
                   "(include_globs / exclude_dirs){tail}")
 
@@ -2327,7 +2394,7 @@ SCAN_TIMED_OUT_TAIL_AT_MAX = (" — this run already spent the largest time budg
 
 def age_only(generated_at, now_iso):
     """(state, phrase). Reuses _parse_ts/_duration_phrase verbatim, but
-    returns the BARE age ("5 day(s)"), never the full STALENESS sentence --
+    returns the BARE age ("5 days"), never the full STALENESS sentence --
     age_phrase() keeps the full sentence for page.py's damaged path and
     serve's own greeting. Reads no clock; both timestamps are
     arguments."""
@@ -2375,8 +2442,32 @@ EXPRESS_PACK_NAME = "express_pack"
 # name even though PACK_DISPLAY knows it (pinned directly by
 # test_map_w6_stranger.py's own
 # test_d1_absent_pack_pin_names_render_only_for_the_runs_own_enumeration).
-STRANGER_CLAUSE = ("All {k} framework readers this map carries were tried — {names} — "
-                    "and none of them recognised anything here.")
+# {all_word}, {reader_word}, {were_word} and {none_clause} agree with {k};
+# stranger_clause below chooses them with count_word, so an enumeration of one
+# pack reads "The 1 framework reader ... was tried ... and it recognised
+# nothing here", never "All 1".
+STRANGER_CLAUSE = ("{all_word} {k} framework {reader_word} this map carries {were_word} tried — "
+                    "{names} — and {none_clause} here.")
+
+
+def stranger_clause(k, names):
+    """The stranger clause for an enumeration of k packs, named by `names`.
+
+    Logic: the opening quantifier, the noun, the verb and the closing pronoun
+    clause each take their number from k through count_word -- the singular
+    at exactly one, the plural at every other count. PLAIN TEXT, as supabase_summary is: the
+    caller escapes it where it renders.
+
+    @param k: the number of packs the run enumerated (int)
+    @param names: the packs' display names, already joined (str)
+    @return: the clause (str)
+    """
+    return STRANGER_CLAUSE.format(
+        k=k, names=names,
+        all_word=count_word(k, "The", "All"),
+        reader_word=count_word(k, "reader", "readers"),
+        were_word=count_word(k, "was", "were"),
+        none_clause=count_word(k, "it recognised nothing", "none of them recognised anything"))
 
 # THE LANGUAGE-GAP SENTENCE. Renders when `n` (the run-derived gap count)
 # is > 0 -- every unit nothing connection-shaped was read from this run,
@@ -2387,17 +2478,15 @@ STRANGER_CLAUSE = ("All {k} framework readers this map carries were tried — {n
 # "GROUP gap_count of total_count" (e.g. ".go 403 of 421"), joined by the
 # renderer.
 #
-# PROPER PLURALIZATION (see FAM_GROUP_LABEL_ONE/
-# FAM_GROUP_LABEL_N and fam_group_label(), the SAME two-constant
-# conditional shape, never a bare "(s)"): a real singular/plural pair,
-# picked by the one-line helper below.
-LANGUAGE_GAP_SENTENCE_ONE = "No connections were read from 1 file this run: {per_group}."
-LANGUAGE_GAP_SENTENCE_N = "No connections were read from {n} files this run: {per_group}."
+# PROPER PLURALIZATION (see FAM_GROUP_LABEL and fam_group_label(), the
+# SAME slot shape, never a bare "(s)"): {file_word} is filled by count_word,
+# "file" at a count of one and "files" at every other.
+LANGUAGE_GAP_SENTENCE = "No connections were read from {n} {file_word} this run: {per_group}."
 
 
 def language_gap_sentence(n, per_group):
-    tmpl = LANGUAGE_GAP_SENTENCE_ONE if n == 1 else LANGUAGE_GAP_SENTENCE_N
-    return tmpl.format(n=n, per_group=per_group)
+    return LANGUAGE_GAP_SENTENCE.format(n=n, per_group=per_group,
+                                        file_word=count_word(n, "file", "files"))
 
 
 # THE EXPRESS SURFACE GAP (verified against express_pack.py's own CALL_RE).
@@ -2534,31 +2623,29 @@ ONCE_GRAPH_NOTE = (" (one file, and every control on it works without a running 
 
 # The "(s)" plural idiom cannot survive objects.title_case (a "(" ends a
 # word, so the "s" inside it starts a new one and gets capitalised --
-# "Components — 134 Unit(S)"), so these labels are real
-# singular/plural pairs instead; the caller picks with the one-line
-# helper beside each pair. `dir` in FAM_GROUP_LABEL is a real repository
-# path, so its block is rendered with block_open(..., cased=False) -- the
-# same "identifiers are never re-cased" law that governs any panel
-# carrying a real repository path.
-FAM_GROUP_LABEL_ONE = "{dir} — 1 file"
-FAM_GROUP_LABEL_N = "{dir} — {n} files"
-FAM_DIR_TAG_UNITS_ONE = "1 file"
-FAM_DIR_TAG_UNITS_N = "{n} files"
-FAM_DIR_TAG_FNS_ONE = "1 function"
-FAM_DIR_TAG_FNS_N = "{n} functions"
+# "Components — 134 Unit(S)"), so these labels carry a {file_word} or
+# {function_word} slot that the helper beside each one fills with
+# count_word, "file" at a count of one and "files" at every other.
+# `dir` in FAM_GROUP_LABEL is a real repository path, so its block is
+# rendered with block_open(..., cased=False) -- the same "identifiers are
+# never re-cased" law that governs any panel carrying a real repository
+# path.
+FAM_GROUP_LABEL = "{dir} — {n} {file_word}"
+FAM_DIR_TAG_UNITS = "{n} {file_word}"
+FAM_DIR_TAG_FNS = "{n} {function_word}"
 
 
 def fam_group_label(dirname, n):
-    tmpl = FAM_GROUP_LABEL_ONE if n == 1 else FAM_GROUP_LABEL_N
-    return tmpl.format(dir=dirname, n=n)
+    return FAM_GROUP_LABEL.format(dir=dirname, n=n,
+                                  file_word=count_word(n, "file", "files"))
 
 
 def fam_dir_tag_units(n):
-    return FAM_DIR_TAG_UNITS_ONE if n == 1 else FAM_DIR_TAG_UNITS_N.format(n=n)
+    return FAM_DIR_TAG_UNITS.format(n=n, file_word=count_word(n, "file", "files"))
 
 
 def fam_dir_tag_fns(n):
-    return FAM_DIR_TAG_FNS_ONE if n == 1 else FAM_DIR_TAG_FNS_N.format(n=n)
+    return FAM_DIR_TAG_FNS.format(n=n, function_word=count_word(n, "function", "functions"))
 
 
 # Data-plane only, never a GRAPH_LANES-painted section (see
@@ -2602,20 +2689,18 @@ def gate_sentence(label):
 
 
 # A bare "{n} units" format string reads "Readers — 1 units" for a
-# single-reader table. Singular/plural pair + a one-line picker, same shape
-# as FAM_GROUP_LABEL above.
-TBL_READERS_LABEL_ONE = "Readers — 1 file"
-TBL_READERS_LABEL_N = "Readers — {n} files"
-TBL_WRITERS_LABEL_ONE = "Writers — 1 file"
-TBL_WRITERS_LABEL_N = "Writers — {n} files"
+# single-reader table, so the noun is a {file_word} slot filled by
+# count_word, the same shape as FAM_GROUP_LABEL above.
+TBL_READERS_LABEL = "Readers — {n} {file_word}"
+TBL_WRITERS_LABEL = "Writers — {n} {file_word}"
 
 
 def tbl_readers_label(n):
-    return TBL_READERS_LABEL_ONE if n == 1 else TBL_READERS_LABEL_N.format(n=n)
+    return TBL_READERS_LABEL.format(n=n, file_word=count_word(n, "file", "files"))
 
 
 def tbl_writers_label(n):
-    return TBL_WRITERS_LABEL_ONE if n == 1 else TBL_WRITERS_LABEL_N.format(n=n)
+    return TBL_WRITERS_LABEL.format(n=n, file_word=count_word(n, "file", "files"))
 
 
 # ---------------------------------------------------------------------------
@@ -2682,14 +2767,13 @@ TBL_CLIENT_API_LABEL = "Referenced through the client API"
 
 # CAPPED-LIST convention: every peer panel on this same page leads with its
 # own noun+count ("Readers — 30 units") -- this panel's label must too,
-# singular/plural pair + picker, same shape as
+# with the same count_word-filled {file_word} slot as
 # tbl_readers_label/tbl_writers_label just above.
-TBL_CLIENT_API_LABEL_ONE = TBL_CLIENT_API_LABEL + " — 1 file"
-TBL_CLIENT_API_LABEL_N = TBL_CLIENT_API_LABEL + " — {n} files"
+TBL_CLIENT_API_LABEL_COUNTED = TBL_CLIENT_API_LABEL + " — {n} {file_word}"
 
 
 def tbl_client_api_label(n):
-    return TBL_CLIENT_API_LABEL_ONE if n == 1 else TBL_CLIENT_API_LABEL_N.format(n=n)
+    return TBL_CLIENT_API_LABEL_COUNTED.format(n=n, file_word=count_word(n, "file", "files"))
 
 
 # ---------------------------------------------------------------------------
@@ -2810,7 +2894,7 @@ MAPLLM_NO_PROGRESS = (
 
 # The served library method panel (pinned by
 # test_the_stranger_language_page_says_connections_await_a_later_tier), beside
-# the existing no-connections disclosure (LANGUAGE_GAP_SENTENCE_ONE/_N above)
+# the existing no-connections disclosure (LANGUAGE_GAP_SENTENCE above)
 # -- rendered ONLY when the
 # run came through `ambit mapllm` over a repository carrying a stranger-
 # language file (library._mapllm_stranger_note, gated on the groups tuple

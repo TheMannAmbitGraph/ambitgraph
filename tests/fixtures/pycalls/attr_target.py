@@ -1,0 +1,2 @@
+def attrOnlyHelper():
+    return None

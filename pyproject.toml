@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ambitgraph"
-version = "0.9.10"
+version = "0.9.11"
 description = "Read-only codebase scan: reusable units, families, roles, ownership candidates, duplication."
 readme = "README.md"
 requires-python = ">=3.11"

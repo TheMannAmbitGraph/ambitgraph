@@ -1,0 +1,6 @@
+<%!
+    public String ghost() {
+        String sql = "SELECT * FROM ghost_table";
+        return sql;
+    }
+%>

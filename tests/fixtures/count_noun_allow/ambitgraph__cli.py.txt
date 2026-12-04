@@ -1,0 +1,6 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/cli.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/cli.py | {len(c.get('members') or [])} copies | FLOOR2 | `for c in sorted(real` walks real, which `not is_same_site(c)` above filled with only clusters with two or more distinct file:line sites, so each has at least two members
+ambitgraph/cli.py | {done} steps | FLOOR2 | `done = "5/5" if gate_status` makes the count 5 or 4, never 1
+ambitgraph/cli.py | queue={ign['queue']} units | KEYVALUE | "units=" is the key of a key=value tally whose value is a list of ids, not a count
+ambitgraph/cli.py | files={len(result['explanations'])} lines | KEYVALUE | "lines=" is the key of a key=value tally of the harvest summary, not a word after the count

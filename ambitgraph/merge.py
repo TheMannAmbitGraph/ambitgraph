@@ -77,6 +77,7 @@ import keyword
 import re
 from pathlib import Path
 
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from .html_safe import esc, page_opening
 
 
@@ -2277,7 +2278,8 @@ def plan_merge(cluster: dict, repo: Path) -> dict:
             return {"ok": False,
                     "reason": f"cross-package {kind} hoist would make the "
                               f"shared module import back into member "
-                              f"package(s) {sorted(inbound)} while every "
+                              f"{count_word(len(inbound), 'package', 'packages')} "
+                              f"{sorted(inbound)} while every "
                               f"member imports the shared module — a new "
                               f"inbound import edge that can close an "
                               f"import cycle (ImportError at runtime). v0 "
@@ -2327,8 +2329,11 @@ def plan_merge(cluster: dict, repo: Path) -> dict:
         bad = [seg for seg in segments if not seg.isidentifier()]
         return {"ok": False,
                 "reason": f"cannot express a valid Python import for the "
-                          f"consolidation: path segment(s) {bad!r} are not "
-                          f"identifiers and the copies span directories "
+                          f"consolidation: path "
+                          f"{count_word(len(bad), 'segment', 'segments')} "
+                          f"{bad!r} "
+                          f"{count_word(len(bad), 'is not an identifier', 'are not identifiers')}"
+                          f" and the copies span directories "
                           f"({sorted(member_dirs)}) — needs human-reviewed "
                           f"adaptation"}
     # every free name the body needs was already proven portable above —
@@ -2424,14 +2429,14 @@ def _wrong_lane(member: dict, want: str):
     its callers: running a CLASS body through the function loader (or a
     function through instantiate-and-exercise) is a crash at best and a
     meaningless pin at worst. Returns a refusal dict, or None."""
-    got = member.get("kind", "function")
-    if got == want:
+    got_kind = member.get("kind", "function")    # a kind word, not a count
+    if got_kind == want:
         return None
-    lane = ("record_class_outputs" if got == "class"
+    lane = ("record_class_outputs" if got_kind == "class"
             else "record_outputs / record_async_outputs")
     return {"ok": False,
             "reason": f"v0 scope: {member['file']}::{member['name']} is a "
-                      f"{got}, not a {want} — {got} clusters ride {lane}; "
+                      f"{got_kind}, not a {want} — {got_kind} clusters ride {lane}; "
                       f"refusing to characterize it on the wrong path"}
 
 
@@ -2544,8 +2549,10 @@ def record_outputs(plan: dict, repo: Path, inputs: list) -> dict:
                               f"they are not one unit; refusing to merge"}
         pinned.append({"args": args, "output": outs[0]})
     return {"ok": True, "pinned": pinned,
-            "agreement": f"{len(fns)} copies agree on "
-                         f"{len(inputs)} sampled inputs"}
+            "agreement": f"{len(fns)} "
+                         f"{count_word(len(fns), 'copy agrees', 'copies agree')} on "
+                         f"{len(inputs)} sampled "
+                         f"{count_word(len(inputs), 'input', 'inputs')}"}
 
 
 _TEST_TEMPLATE = '''"""Characterization tests for duplicate cluster {cid} —
@@ -3074,7 +3081,9 @@ def _scenario_agreement(n_copies: int, n_scenarios: int) -> str:
     that an overstated proof is the worst defect class. There is truly one
     scenario; repeating it beyond once reconfirms determinism rather than
     adding coverage, so that repeat count is named, not hidden."""
-    agreement = f"{n_copies} copies agree on 1 stub scenario"
+    agreement = (f"{n_copies} "
+                 f"{count_word(n_copies, 'copy agrees', 'copies agree')} "
+                 f"on 1 stub scenario")
     if n_scenarios > 1:
         agreement += f" (reconfirmed {n_scenarios}x)"
     return agreement
@@ -3738,7 +3747,8 @@ def class_characterization_wall(cnode):
     free_globals = set(_class_free_names(cnode))
     if cnode.decorator_list:
         names = ", ".join(f"`{ast.unparse(d)}`" for d in cnode.decorator_list)
-        return (f"the class is wrapped by decorator(s) {names}, which v0 "
+        decorators = count_word(len(cnode.decorator_list), "decorator", "decorators")
+        return (f"the class is wrapped by {decorators} {names}, which v0 "
                 f"cannot execute without importing the corpus — what the "
                 f"decorated class actually IS (a dataclass, a registered "
                 f"subclass, a proxy) is not provable, so instantiate-and-"
@@ -3746,7 +3756,8 @@ def class_characterization_wall(cnode):
                 f"and call it evidence; needs human-reviewed adaptation")
     if cnode.keywords:
         kws = ", ".join(k.arg or "**kwargs" for k in cnode.keywords)
-        return (f"the class declares class keyword(s) ({kws}) — a metaclass "
+        keywords = count_word(len(cnode.keywords), "keyword", "keywords")
+        return (f"the class declares class {keywords} ({kws}) — a metaclass "
                 f"or __init_subclass__ hook changes how the class is BUILT, "
                 f"and v0 cannot reproduce that with duck-typed stubs; needs "
                 f"human-reviewed adaptation")
@@ -3766,7 +3777,9 @@ def class_characterization_wall(cnode):
             if _method_access(stmt) is None:
                 decs = ", ".join(f"`{ast.unparse(d)}`"
                                  for d in stmt.decorator_list)
-                return (f"method `{stmt.name}` is wrapped by decorator(s) "
+                decorators = count_word(len(stmt.decorator_list), "decorator",
+                                        "decorators")
+                return (f"method `{stmt.name}` is wrapped by {decorators} "
                         f"{decs}, which v0 cannot execute without importing "
                         f"the corpus — the method would be left UNEXERCISED, "
                         f"and a characterization that skips part of the class "
@@ -4207,7 +4220,8 @@ def build_merge_report(cluster: dict, plan: dict, rec: dict, steps: list,
       'patch below undoes it entirely.</div>')
     w("<main>")
     w(f"<h1>Safe merge — duplicate cluster {esc(cluster['id'])}</h1>")
-    w(f'<p class="sub">{esc(cluster["size"])} copies · similarity '
+    w(f'<p class="sub">{esc(cluster["size"])} '
+      f'{count_word(cluster["size"], "copy", "copies")} · similarity '
       f'{esc(cluster["mean_similarity"])} · consolidated into one shared unit '
       f'<code>{esc(plan["shared_module"])}</code></p>')
 
@@ -4410,8 +4424,9 @@ def record_landed(merged_map: dict, cluster_id: str, *, client_commit: str,
                if not (v and v.strip())]
     if missing:
         return {"ok": False,
-                "reason": f"missing required field(s) for the landed "
-                          f"receipt: {', '.join(missing)} — refusing to "
+                "reason": f"missing required "
+                          f"{count_word(len(missing), 'field', 'fields')} for the "
+                          f"landed receipt: {', '.join(missing)} — refusing to "
                           f"write a half receipt"}
     receipt = {"client_commit": client_commit.strip(),
               "deployed_tip": deployed_tip.strip(),

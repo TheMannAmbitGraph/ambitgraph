@@ -59,6 +59,7 @@ from pathlib import Path
 
 from .config import ScanConfig
 from .duplication import jaccard, resolve_line, shingles, tokenize
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from .gate import (GateError, _clean, _safe_units, _terms, _unit_terms, f1,
                    load_gate_context)
 from .inventory import _is_binary
@@ -1147,7 +1148,8 @@ def format_findings(result: dict) -> str:
     for f in result["findings"]:        # f: one finding dict
         tag = "DISCLOSED" if f["disclosed"] else "UNDISCLOSED"   # this finding's own status label
         # one line per finding: where it is, what it regenerates, how similar
-        lines.append(f"[{tag}] {_clean(f['file'])}:{_clean(f['lines'], 40)} "
+        where = f"{_clean(f['file'])}:{_clean(f['lines'], 40)}"   # file and its line span
+        lines.append(f"[{tag}] {where} "
                      f"regenerates {_clean(f['regenerates'])} "
                      f"(similarity {f['similarity']})")
         if f["disclosed"]:              # printed only when a disclosure covers this finding
@@ -1163,30 +1165,37 @@ def format_findings(result: dict) -> str:
         shown = [_clean(u) for u in result["unresolved_units"][:5]]
         # one WARNING line naming up to five unresolved anchors, with a
         # trailing ellipsis when there were more
-        lines.append(f"WARNING: {len(result['unresolved_units'])} mapped "
-                     f"unit(s) could not be fingerprinted at the base "
+        n_unresolved = len(result["unresolved_units"])
+        lines.append(f"WARNING: {n_unresolved} mapped "
+                     f"{count_word(n_unresolved, 'unit', 'units')} could not be "
+                     f"fingerprinted at the base "
                      f"(map may be stale — re-scan): " + ", ".join(shown)
                      + ("…" if len(result["unresolved_units"]) > 5 else ""))
     if result.get("low_confidence_units"):
         shown = [_clean(u) for u in result["low_confidence_units"][:5]]
+        n_low = len(result["low_confidence_units"])
         lines.append(
-            f"WARNING: {len(result['low_confidence_units'])} mapped .py "
-            f"unit(s) resolved only by substring, not AST-verified — their "
-            f"fingerprints sit at a guessed line (re-scan the map): "
+            f"WARNING: {n_low} mapped .py "
+            f"{count_word(n_low, 'unit', 'units')} resolved only by substring, "
+            f"not AST-verified — "
+            f"{count_word(n_low, 'its fingerprint sits', 'their fingerprints sit')} "
+            f"at a guessed line (re-scan the map): "
             + ", ".join(shown)
             + ("…" if len(result["low_confidence_units"]) > 5 else ""))
     unparsed = [(entry["line"], entry["reason"])
                 for entry in result.get("unparsed_disclosures") or []]
     if unparsed:
         # positions and reasons only: a disclosure line's own text is never printed
-        lines.append(f"WARNING: {len(unparsed)} line(s) of disclosures.jsonl "
+        lines.append(f"WARNING: {len(unparsed)} "
+                     f"{count_word(len(unparsed), 'line', 'lines')} of disclosures.jsonl "
                      f"could not be read as a record ({describe_unparsed(unparsed)})")
     unchecked = result.get("unchecked_files") or []
     # one line per class of unread file: its count, then at most _NAMED_PATHS paths
     for reason in sorted({entry["reason"] for entry in unchecked}):
         paths = [_clean(entry["file"]) for entry in unchecked
                  if entry["reason"] == reason]
-        lines.append(f"UNCHECKED: {len(paths)} changed file(s) the check did "
+        lines.append(f"UNCHECKED: {len(paths)} changed "
+                     f"{count_word(len(paths), 'file', 'files')} the check did "
                      f"not read ({_UNCHECKED_WORDS.get(reason, reason)}): "
                      + ", ".join(paths[:_NAMED_PATHS])
                      + ("…" if len(paths) > _NAMED_PATHS else ""))
@@ -1196,7 +1205,8 @@ def format_findings(result: dict) -> str:
     for reason in sorted({entry["reason"] for entry in exempt}):
         paths = [_clean(entry["file"]) for entry in exempt
                  if entry["reason"] == reason]
-        lines.append(f"EXEMPT: {len(paths)} changed file(s) the check owes no "
+        lines.append(f"EXEMPT: {len(paths)} changed "
+                     f"{count_word(len(paths), 'file', 'files')} the check owes no "
                      f"reading ({_EXEMPT_WORDS.get(reason, reason)}): "
                      + ", ".join(paths[:_NAMED_PATHS])
                      + ("…" if len(paths) > _NAMED_PATHS else ""))
@@ -1221,17 +1231,23 @@ def format_findings(result: dict) -> str:
         # "no regeneration" line in this case (see gate_check's `ok`).
         blind_units = (result.get("unresolved_units")
                        or result.get("low_confidence_units"))
+        # every mapped unit the WARNING lines above name, across both buckets
+        n_units = (len(result.get("unresolved_units") or [])
+                   + len(result.get("low_confidence_units") or []))
+        unit_word = count_word(n_units, "unit", "units")
+        file_word = count_word(len(unchecked), "file", "files")
         if unchecked and blind_units:
-            lines.append("gate check: INCOMPLETE — mapped unit(s) and changed "
-                         "file(s) named above could not be verified; re-scan "
-                         "the map and make the file(s) readable before "
-                         "treating this change as clean")
+            lines.append(f"gate check: INCOMPLETE — mapped {unit_word} and changed "
+                         f"{file_word} named above could not be verified; re-scan "
+                         f"the map and make the {file_word} readable before "
+                         f"treating this change as clean")
         elif unchecked:
-            lines.append("gate check: INCOMPLETE — changed file(s) named above "
-                         "were not read; this change is not verified clean "
-                         "until they are")
+            lines.append(f"gate check: INCOMPLETE — changed {file_word} named above "
+                         f"{count_word(len(unchecked), 'was', 'were')} not read; "
+                         f"this change is not verified clean until "
+                         f"{count_word(len(unchecked), 'it is', 'they are')}")
         else:
-            lines.append("gate check: INCOMPLETE — mapped unit(s) named above "
-                         "could not be verified at the base; re-scan the map "
-                         "before treating this change as clean")
+            lines.append(f"gate check: INCOMPLETE — mapped {unit_word} named above "
+                         f"could not be verified at the base; re-scan the map "
+                         f"before treating this change as clean")
     return "\n".join(lines)

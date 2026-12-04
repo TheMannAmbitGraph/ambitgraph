@@ -12,6 +12,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from .explain import count_word
+
 MIN_PY = (3, 11)
 
 
@@ -212,9 +214,12 @@ def format_report(checks: list) -> str:
     warn = sum(1 for c in checks if c["status"] == "WARN")   # count of checks whose status is WARN
     fail = sum(1 for c in checks if c["status"] == "FAIL")   # count of checks whose status is FAIL
     lines.append("")
-    lines.append(f"doctor: {ok} OK · {warn} warning(s) · {fail} failure(s)")
+    lines.append(f"doctor: {ok} OK · "
+                 f"{warn} {count_word(warn, 'warning', 'warnings')} · "
+                 f"{fail} {count_word(fail, 'failure', 'failures')}")
     if fail:
-        lines.append("a hard requirement is missing — fix the FAIL line(s) "
+        lines.append("a hard requirement is missing — fix the FAIL "
+                     f"{count_word(fail, 'line', 'lines')} "
                      "above, then re-run `ambit doctor`.")
     else:
         lines.append("ready: `ambit scan <your-repo>` will run.")

@@ -1,0 +1,12 @@
+{
+  "name": "nextjs-fixture",
+  "private": true,
+  "dependencies": {
+    "next": "14.2.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "typescript": "5.4.5"
+  }
+}

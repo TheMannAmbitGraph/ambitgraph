@@ -1,0 +1,13 @@
+<%!
+    public String renderWidget(int id) {
+        return "<div>" + id + "</div>";
+    }
+
+    public String abc(int x) {
+        return String.valueOf(x);
+    }
+
+    public String commonHelper(String x) {
+        return x;
+    }
+%>

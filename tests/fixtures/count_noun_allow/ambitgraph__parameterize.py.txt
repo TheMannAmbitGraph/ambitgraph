@@ -1,0 +1,6 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/parameterize.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/parameterize.py | {len(ordered)} substitution points | FLOOR2 | `len(ordered) > MAX_SUBSTITUTION_POINTS` is the condition of this refusal, and MAX_SUBSTITUTION_POINTS = 3
+ambitgraph/parameterize.py | {n} records | VERB | `records` the verb of the sentence ("the pin at N={n} records a function or ..."), followed by its object; "N={n}" labels the element count of a run, and no noun is counted by the number
+ambitgraph/parameterize.py | " (reconfirmed {n_scenarios}x)" if n_scenarios > 1 else "" | STATEMENTS | the note says how many times a scenario was reconfirmed and is drawn only past one; no word in it changes its number
+ambitgraph/parameterize.py | {len(matches)} module-level defs | FLOOR2 | `len(matches) > 1` is the condition of this refusal in the generated test file's own copy, where count_word is not importable, so the count named is two or more

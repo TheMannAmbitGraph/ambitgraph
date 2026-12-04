@@ -1,7 +1,8 @@
 /* OMNISCIENT NEXT module, served first. It holds what every other module
    calls: the one escaper every markup sink in the page goes through, an
    attribute run written through it, the one way a count is written with its
-   noun, and the few small DOM idioms the views share -- an element made with
+   noun and the one way a word is chosen to agree with a count, and the few
+   small DOM idioms the views share -- an element made with
    its class, a text child, a key listener for a control that plays a button,
    and the control an event landed in.
 
@@ -57,15 +58,48 @@ function markupAttrs(attrs) {
  *   data carries is whatever its producer wrote; the nouns are the caller's
  *   own words and are not escaped. A count that is a number escapes to
  *   itself, so the same words serve a text sink as well as a markup one.
- *   It is the shared way to write a counted noun; a script that builds one
- *   itself chooses the noun's number where it builds it.
+ *   It is the shared way to write a counted noun, and countWord below is the
+ *   shared way to choose a word alone; a script that builds either itself
+ *   chooses the noun's number where it builds it.
  * @param number: the count (number)
  * @param one: the noun for a count of one, e.g. "family" (string)
  * @param many: the noun for every other count, zero included, e.g. "families" (string)
  * @return: the escaped number, a space and the noun (string)
  */
 function countNoun(number, one, many) {
-  return escMarkup(number) + " " + (number === 1 ? one : many);
+  return escMarkup(number) + " " + countWord(number, one, many);
+}
+
+/* The word alone that agrees with a count: `one` for exactly one, `many` for
+ * every other count, zero included.
+ * Logic: it serves the words countNoun cannot, because countNoun prints the
+ *   number too: a verb or a pronoun that agrees with a count printed earlier
+ *   in the sentence ("1 file matches", "it"), and a label drawn apart from its
+ *   number. countNoun chooses its noun here, so the two never disagree about
+ *   which count is singular.
+ * @param number: the count the word agrees with (number)
+ * @param one: the word for a count of one, e.g. "matches" or "it" (string)
+ * @param many: the word for every other count, e.g. "match" or "them" (string)
+ * @return: one of the two words, unescaped (string)
+ */
+function countWord(number, one, many) {
+  return number === 1 ? one : many;
+}
+
+/* The plural of an English noun the page holds no pair of words for: "es"
+ * after a final s, sh, ch, x or z ("aliases", "boxes"), "ies" in place of a
+ * y that follows a consonant ("properties", while "keys" keeps its y), and
+ * "s" after any other ending.
+ * Logic: a word the page knows is written out with its plural beside it and
+ *   never passes through here. This rule serves a word that arrives in the
+ *   payload, such as a kind this page has no table entry for, so that every
+ *   place naming several of it spells the plural the same way.
+ * @param word: the noun for one, in lower case (string)
+ * @return: the noun for several (string)
+ */
+function pluralOf(word) {
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + "ies";
+  return word + (/(s|sh|ch|x|z)$/.test(word) ? "es" : "s");
 }
 
 /* A new element of the given tag, carrying the given class. */

@@ -1,0 +1,5 @@
+<%!
+    public void ensureSchema() {
+        String ddl = "CREATE TABLE IF NOT EXISTS widgets (id INT PRIMARY KEY)";
+    }
+%>

@@ -395,9 +395,9 @@ class LibraryView {
         (totalUnlinked === 0
           ? "No file is unlinked: a static edge starts or ends at every file. "
           : countNoun(totalUnlinked, "file", "files") +
-            (totalUnlinked === 1 ? " is" : " are") +
+            countWord(totalUnlinked, " is", " are") +
             " unlinked: no static edge starts or ends at " +
-            (totalUnlinked === 1 ? "it" : "them") + " — spread over " +
+            countWord(totalUnlinked, "it", "them") + " — spread over " +
             countNoun(cats.filter(c=>c.unlinked).length, "kind", "kinds") +
             ", said per row below. ") +
         "Kinds come from the engine's own family scan, not from paths.</div>" +
@@ -628,8 +628,10 @@ class LibraryView {
   _familyNoun(family) {
     if (family === "objects") return "Objects";
     if (family === "functions") return "Functions";
-    // an unknown kind names itself, pluralised from its own word
-    const plural = family.endsWith("s") ? family + "es" : family + "s";
+    // an unknown kind names itself, in the plural pluralOf (escape.js) gives its
+    // own word: a heading drawn before its number, so its plural does not
+    // follow the count
+    const plural = pluralOf(family);
     return plural.charAt(0).toUpperCase() + plural.slice(1);
   }
 
@@ -991,9 +993,9 @@ class LibraryView {
   _insideLine(row) {
     const inside = row.inside;
     if (!inside || !inside.sites) return "";
-    let h = '<div class="lb-fn-inside">' + (inside.sites === 1
-      ? "Used once inside this file"
-      : "Used " + escMarkup(inside.sites) + " times inside this file");
+    // one use reads "once", every other count its number and "times"
+    let h = '<div class="lb-fn-inside">Used ' +
+      countWord(inside.sites, "once", countNoun(inside.sites, "time", "times")) + " inside this file";
     if (inside.by && inside.by.length) {
       // each [calling function, times] pair as its own name and tally
       h += " — " + inside.by.map(pair =>
@@ -1138,13 +1140,14 @@ class LibraryView {
       .map(([key, meaning]) => refused[key] + " " + meaning);
     const total = causes.reduce((sum, [key]) => sum + (refused[key] || 0), 0);
     const head = missing + " of this file's functions " +
-      (missing === 1 ? "carries" : "carry") + " no Diagram";
+      countWord(missing, "carries", "carry") + " no Diagram";
     if (!total) {
       return head + ", because the scan recorded no structure at " +
-        (missing === 1 ? "its line." : "their lines.");
+        countWord(missing, "its line.", "their lines.");
     }
-    return head + "; the scan set aside " + total + " measured structure" +
-      (total === 1 ? "" : "s") + " it could not match to one function for certain: " +
+    return head + "; the scan set aside " +
+      countNoun(total, "measured structure", "measured structures") +
+      " it could not match to one function for certain: " +
       named.join(", ") + ".";
   }
 
@@ -1213,7 +1216,7 @@ class LibraryView {
       // the call sites are the sentence's subject, so the verb follows them
       parts.push('<div class="lb-fn-callers">' + countNoun(row.sites, "site", "sites") +
         " in " + countNoun(row.callers.length, "file", "files") +
-        (row.sites === 1 ? " calls " : " call ") +
+        countWord(row.sites, " calls ", " call ") +
         '<span class="lb-mono">' + esc(row.name) + "</span>, which this file defines " +
         row.same_name_lines.length + " times (lines " + row.same_name_lines.join(", ") +
         ") — the scan cannot tell which.</div>");
@@ -1244,9 +1247,11 @@ class LibraryView {
       }
     }
     if (row.ambiguous_definers) {
+      // one file defining the name twice (a Ruby method of two classes) is
+      // one definer, and the sentence then speaks of that one file
       parts.push('<div class="lb-fn-callers">Its name is defined in ' +
-        esc(row.ambiguous_definers) + " files, so a call by that name alone " +
-        "is not linked to any of them.</div>");
+        countNoun(row.ambiguous_definers, "file", "files") + ", so a call by that name alone " +
+        "is not linked to " + countWord(row.ambiguous_definers, "it", "any of them") + ".</div>");
     }
     return parts;
   }
@@ -1395,7 +1400,7 @@ class LibraryView {
       this._whereLine(n) +
       '<div class="lb-sub">'+esc(n.lang||"?")+
       (n.ln?", "+countNoun(n.ln, "line", "lines"):"")+"; the scan read "+countNoun(n.sy, "symbol", "symbols")+"; "+
-      countNoun(inc.length, "file", "files")+(inc.length === 1 ? " points" : " point")+" at it.</div>" +
+      countNoun(inc.length, "file", "files")+countWord(inc.length, " points", " point")+" at it.</div>" +
       '<div class="lb-actions"><span class="lb-open lb-primary" data-lb="graph|'+i+'" role="button" tabindex="0">See it on the Graph →</span></div>' +
       this._fileViewSwitch() +
       '<div class="lb-cols"><div class="lb-main">';

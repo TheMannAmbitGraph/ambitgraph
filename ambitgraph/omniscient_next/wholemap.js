@@ -688,10 +688,10 @@ class WholeMap {
       const total=files.reduce((sum,file)=>sum+file.calls, 0);
       const parts=files.slice(0,INBOUND_FILES_NAMED).map(file=>file.calls+" from "+isolate(file.label));
       const rest=files.length-INBOUND_FILES_NAMED;
-      if(rest>0) parts.push("+"+rest+" more file"+(rest===1?"":"s"));
-      return "The scan recorded "+total+" call"+(total===1?"":"s")+" into "+
-        (boxes===1 ? "this function" : "these functions")+" from "+
-        (files.length===1 ? "another file" : "other files")+": "+listWords(parts, "and")+".";
+      if(rest>0) parts.push("+"+countNoun(rest, "more file", "more files"));
+      return "The scan recorded "+countNoun(total, "call", "calls")+" into "+
+        countWord(boxes, "this function", "these functions")+" from "+
+        countWord(files.length, "another file", "other files")+": "+listWords(parts, "and")+".";
     }
     /* The note under a floor holding a function whose calls the scan did
        not trace, naming each such mark the floor shows.
@@ -718,7 +718,7 @@ class WholeMap {
       if(undrawn.module) parts.push(undrawn.module+" from module-level code");
       if(undrawn.sameName) parts.push(undrawn.sameName+" from a name this file defines more than once");
       if(undrawn.noBox) parts.push(undrawn.noBox+" from a caller that has no box here");
-      return "No solid line is drawn for "+total+" call"+(total===1?"":"s")+
+      return "No solid line is drawn for "+countNoun(total, "call", "calls")+
         " the scan recorded inside this file: "+listWords(parts, "and")+".";
     }
     /* The note for the calls the scan recorded in this file to a name the
@@ -739,14 +739,14 @@ class WholeMap {
     function sharedNameNote(calls, onObject){
       const total=calls+onObject;
       if(!total) return null;
-      const head="No line is drawn for "+total+" call"+(total===1?"":"s")+
+      const head="No line is drawn for "+countNoun(total, "call", "calls")+
         " the scan recorded in this file to a name the file defines more than once";
       // why the bare calls draw no line: one of several definitions, unknown which
-      const unknownWhich="the scan cannot tell which definition "+(calls===1?"it reaches":"each one reaches");
+      const unknownWhich="the scan cannot tell which definition "+countWord(calls, "it reaches", "each one reaches");
       if(!onObject) return head+", since "+unknownWhich+".";
       if(!calls) return head+", since a call written on an object is matched by name only.";
       return head+": for "+calls+" "+unknownWhich+", and "+onObject+
-        ", written on an object, "+(onObject===1?"is":"are")+" matched by name only.";
+        ", written on an object, "+countWord(onObject, "is", "are")+" matched by name only.";
     }
     /* The note for the function bodies whose calls the scan read but could
        not tie to exactly one definition of this file (`shapes_refused`,
@@ -761,9 +761,9 @@ class WholeMap {
       // the refusals of every cause together
       const total=Object.values(refused||{}).filter(Number.isFinite).reduce((a,b)=>a+b, 0);
       if(!total) return null;
-      return "The scan could not match "+total+" function bod"+(total===1?"y":"ies")+
+      return "The scan could not match "+countNoun(total, "function body", "function bodies")+
         " in this file to exactly one definition, so the calls written in "+
-        (total===1?"it":"them")+" add no dashed line and no stub line here.";
+        countWord(total, "it", "them")+" add no dashed line and no stub line here.";
     }
     /* One file's floor entry, built once and kept, or null when this page
        cannot build one: InsideView is not served here, or the node carries
@@ -817,7 +817,7 @@ class WholeMap {
           refusedNote(n.shapes_refused)].filter(Boolean);
         if(untracedWords.length) notes.push(notTracedNote(untracedWords));
         // the measured zero, said of the one function where there is only one
-        const zero=nodes.length===1 ? NO_CALL_RECORDED_ONE : NO_CALL_RECORDED;
+        const zero=countWord(nodes.length, NO_CALL_RECORDED_ONE, NO_CALL_RECORDED);
         entry={index:i, id:n.id, nodes, edges:model.edges,
           stubs:model.stubs.map(st=>Object.assign({}, st, {label:N[st.fileIdx].label||st.file})),
           sentence: !nodes.length ? NO_FUNCTIONS : n.fn_note ||
@@ -1095,11 +1095,11 @@ class WholeMap {
     function hiddenFunctionsNote(shown, total){
       const hidden=total-shown;
       if(!hidden) return null;
-      if(!shown) return "This file's "+total+" function"+(total===1?" is":"s are")+
-        " not shown here for lack of room; the file's Library page lists "+(total===1?"it.":"them all.");
-      return (shown===1 ? "The box is this file's first function by line; "
-        : "The boxes are this file's first "+shown+" functions by line; ")+
-        hidden+" more "+(hidden===1?"is":"are")+" not shown here for lack of room, and the"+
+      if(!shown) return "This file's "+countNoun(total, "function", "functions")+countWord(total, " is", " are")+
+        " not shown here for lack of room; the file's Library page lists "+countWord(total, "it.", "them all.");
+      return countWord(shown, "The box is this file's first function by line; ",
+        "The boxes are this file's first "+shown+" functions by line; ")+
+        hidden+" more "+countWord(hidden, "is", "are")+" not shown here for lack of room, and the"+
         " file's Library page lists all "+total+".";
     }
     /* The note under a panel whose stub column has room for only some of the
@@ -1113,10 +1113,10 @@ class WholeMap {
     function hiddenStubsNote(shown, total){
       const hidden=total-shown;
       if(!hidden) return null;
-      if(!shown) return "The "+total+" file"+(total===1?" this file calls is":"s this file calls are")+
-        " not shown here for lack of room; the file's Library page lists "+(total===1?"it.":"them all.");
-      return (shown===1 ? "The stub shows 1" : "The stubs show "+shown)+" of the "+total+
-        " files this file calls; "+hidden+" more "+(hidden===1?"is":"are")+
+      if(!shown) return "The "+countNoun(total, "file", "files")+countWord(total, " this file calls is", " this file calls are")+
+        " not shown here for lack of room; the file's Library page lists "+countWord(total, "it.", "them all.");
+      return countWord(shown, "The stub shows 1", "The stubs show "+shown)+" of the "+total+
+        " files this file calls; "+hidden+" more "+countWord(hidden, "is", "are")+
         " not shown here for lack of room, and the file's Library page lists them all.";
     }
     /* The part of the stage an open file's panel may cover, measured fresh
@@ -1251,7 +1251,7 @@ class WholeMap {
         ctx.lineTo(layout.hang[1][0], layout.hang[1][1]); ctx.stroke(); }
       ctx.fillStyle=col; ctx.fillRect(x+PAD, y+8, MARK_W-6, MARK_W-6);
       ctx.fillStyle=PALETTE.labelFg; ctx.font="700 "+SANS;
-      const countText="  ·  "+layout.count+" function"+(layout.count===1?"":"s");
+      const countText="  ·  "+countNoun(layout.count, "function", "functions");
       const pathText=isolate(fitStart(layout.n.id, w-2*PAD-MARK_W-ctx.measureText(countText).width));
       ctx.fillText(pathText, x+PAD+MARK_W, y+16);
       ctx.fillText(countText, x+PAD+MARK_W+ctx.measureText(pathText).width, y+16);

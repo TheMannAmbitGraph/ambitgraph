@@ -1,0 +1,2 @@
+def methodClash():
+    return None

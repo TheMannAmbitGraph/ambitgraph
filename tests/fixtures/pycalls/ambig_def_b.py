@@ -1,0 +1,2 @@
+def ambiguousHelper():
+    return "b"

@@ -1,0 +1,4 @@
+<%
+    String table = request.getParameter("t");
+    String sql = "SELECT * FROM " + table;
+%>

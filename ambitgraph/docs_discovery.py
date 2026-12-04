@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 
 from .config import ScanConfig
+from .explain import count_word
 from .report import count_phrase
 
 _DEFAULT_EXCLUDE_DIRS = tuple(ScanConfig().exclude_dirs)   # verbatim reuse
@@ -284,7 +285,8 @@ def cut_note(discovered_total: int, kept: int) -> str:
     phrase = count_phrase([(discovered_total - kept, "more doc")])
     if not phrase:
         return ""
-    return (f"{kept} of {discovered_total} discovered docs drawn here — "
+    docs = count_word(discovered_total, "doc", "docs")
+    return (f"{kept} of {discovered_total} discovered {docs} drawn here — "
             f"{phrase} not shown; the discovered total still counts on "
             f"the tile.")
 
@@ -335,7 +337,8 @@ def combined_docs_cut_note(discovered_total: int, kept: int,
     if render_cut > 0:
         bits.append(count_phrase([(render_cut, "more doc")])
                    + " discovered but not drawn here (the limit cap)")
-    return (f"{drawn} of {discovered_total} discovered docs shown — "   # drawn/discovered summary
+    docs = count_word(discovered_total, "doc", "docs")
+    return (f"{drawn} of {discovered_total} discovered {docs} shown — "   # drawn/discovered summary
             + " and ".join(bits) + ".")
 
 

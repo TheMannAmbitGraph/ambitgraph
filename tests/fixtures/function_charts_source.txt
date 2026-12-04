@@ -1,0 +1,112 @@
+def sweep_shelves(shelves, limit):
+    """Walk every shelf once, skipping gaps and stopping at the limit."""
+    kept = 0
+    for shelf in shelves:
+        if shelf is None:
+            continue
+        if kept >= limit:
+            break
+        kept += 1
+    else:
+        for late in shelves:
+            note(late)
+    return kept
+
+
+def settle(ledger):
+    while ledger.open:
+        entry = ledger.next()
+        if entry.ready:
+            for part in entry.parts:
+                post(part)
+            else:
+                continue
+        else:
+            for part in entry.parts:
+                hold(part)
+        try:
+            for step in entry.steps:
+                apply(step)
+        except KeyError as missing:
+            for retry in range(3):
+                if apply(missing):
+                    break
+        else:
+            for check in entry.checks:
+                verify(check)
+        finally:
+            for waiter in ledger.waiters:
+                waiter.wake()
+    return ledger.total
+
+
+def grade(mark):
+    match mark:
+        case "high":
+            return 3
+        case "mid":
+            for tier in range(2):
+                if tier == 1:
+                    return tier
+        case _:
+            raise ValueError(mark)
+
+
+def add(first, second):
+    total = first + second
+    return total
+
+
+def countdown(steps):
+    if steps <= 0:
+        return 0
+    return countdown(steps - 1)
+
+
+def route(orders, depot):
+    try:
+        for order in orders:
+            if order.held or order.late:
+                note(order)
+            else:
+                continue
+            try:
+                if order.broken:
+                    raise LookupError(order)
+                depot.load(order)
+            except LookupError as gap:
+                break
+            else:
+                if order.size < depot.room:
+                    return "<" + order.tag + "> & 'sent'"
+            finally:
+                if order.lost:
+                    raise KeyError(order)
+                for crate in order.crates:
+                    if crate.empty:
+                        break
+            match order.kind:
+                case "rush" if order.weight > 3:
+                    raise ValueError(order)
+                case _:
+                    for leg in order.legs:
+                        for stop in leg.stops:
+                            if stop.open:
+                                note(stop)
+                            else:
+                                continue
+                            if stop.lost:
+                                return stop
+                        else:
+                            if leg.last:
+                                break
+        else:
+            if depot.full:
+                raise OverflowError(depot)
+            return depot.count
+    except OSError as fault:
+        for retry in fault.retries:
+            with retry.guard():
+                raise RuntimeError(retry)
+            raise
+    return None

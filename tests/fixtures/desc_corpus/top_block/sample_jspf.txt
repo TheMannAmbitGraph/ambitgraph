@@ -1,0 +1,4 @@
+<%-- Totals the invoice lines for the active tenant. --%>
+<% int field01 = 0; %>
+<% int field02 = 0; %>
+<% int field03 = 0; %>

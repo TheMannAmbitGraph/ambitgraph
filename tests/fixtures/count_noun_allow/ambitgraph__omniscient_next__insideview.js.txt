@@ -1,0 +1,3 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/omniscient_next/insideview.js.
+# path | the source text matched | CLASS | evidence
+ambitgraph/omniscient_next/insideview.js | line.sites + " sites, several functions | FLOOR2 | `line.grade === "b"` an outbound line is grade b only when its sites (callEdge.w, :955) equal the hits of two or more contributing functions (:942-943, after the one-contributor grade a), and each contributor adds at least one hit (:930-932), so sites is two or more

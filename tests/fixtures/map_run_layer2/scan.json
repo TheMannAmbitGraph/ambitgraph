@@ -1,0 +1,61 @@
+{
+ "repo": "C:/work/sample/map_repo",
+ "config": {
+  "include_ext": [
+   ".py",
+   ".js",
+   ".ts",
+   ".tsx",
+   ".jsx",
+   ".java",
+   ".jsp",
+   ".jspf",
+   ".css",
+   ".html",
+   ".go",
+   ".rb",
+   ".php",
+   ".cs",
+   ".sql",
+   ".sh"
+  ],
+  "exclude_dirs": [
+   ".git",
+   "node_modules",
+   "vendor",
+   "dist",
+   "build",
+   "__pycache__"
+  ],
+  "exclude_globs": [
+   "*ambit_probe_*"
+  ],
+  "include_globs": [],
+  "redact_secret_files": true,
+  "max_file_bytes": 400000,
+  "skip_minified": true,
+  "vocabulary": {},
+  "areas": {},
+  "domain_notes": "",
+  "batch_max_files": 20,
+  "batch_max_bytes": 400000,
+  "dup_threshold": 0.7,
+  "dup_window": 60,
+  "dup_shingle_k": 5,
+  "dup_max_posting": 64,
+  "models": {},
+  "families": [],
+  "groups": {
+   "mode": "dirname",
+   "collapse_depth": 3
+  },
+  "webroot": ".",
+  "asset_roots": [],
+  "asset_exclude": [],
+  "edge_calls_cap": 40,
+  "access_gates": [],
+  "access_gate_default": "public",
+  "routes": [],
+  "stale_after_hours": 48
+ }
+}

@@ -1,0 +1,11 @@
+<%!
+    public String viaOne() { return "1"; }
+    public String viaTwo() { return "2"; }
+    public String viaThree() { return "3"; }
+    public String viaFour() { return "4"; }
+    public String viaFive() { return "5"; }
+    public String viaSix() { return "6"; }
+    public String viaSeven() { return "7"; }
+    public String viaEight() { return "8"; }
+    public String viaNine() { return "9"; }
+%>

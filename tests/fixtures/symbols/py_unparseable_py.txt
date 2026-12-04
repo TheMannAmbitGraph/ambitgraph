@@ -1,0 +1,5 @@
+def foo(x, y):
+    """Returns the sum of x and y."""
+    return x + y
+
+print "this line is invalid Python 3 syntax"

@@ -1,0 +1,33 @@
+{
+ "families": [
+  {
+   "name": "module-export-consume",
+   "members": [
+    "app/helpers.py::shout",
+    "app/main.py::run_report",
+    "js/app.js::bootWidget",
+    "js/util.js::fmtLabel, fmtCount (module.exports)"
+   ]
+  },
+  {
+   "name": "jsp-include-emit",
+   "members": [
+    "web/page.jsp::<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>",
+    "web/shared.jsp::renderHeader"
+   ]
+  },
+  {
+   "name": "named-table-reference",
+   "members": [
+    "sql/001_init.sql::CREATE TABLE widgets",
+    "web/report.jsp::sql = \"SELECT * FROM \" + table"
+   ]
+  },
+  {
+   "name": "singletons",
+   "members": [
+    "app/__init__.py::module docstring"
+   ]
+  }
+ ]
+}

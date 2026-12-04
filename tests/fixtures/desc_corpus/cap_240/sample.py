@@ -1,0 +1,1 @@
+"""Computes the monthly billing summary for every active account. It aggregates line items across subscriptions, applies the correct tax rate for each billing region, and rounds the final total to two decimal places before handing it to the invoice renderer. The result is cached for the account dashboard and refreshed automatically by the nightly batch job runner."""

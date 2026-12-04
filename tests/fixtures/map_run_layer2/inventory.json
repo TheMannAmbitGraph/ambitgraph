@@ -1,0 +1,185 @@
+{
+ "manifest": [
+  {
+   "path": "app/__init__.py",
+   "bytes": 58,
+   "sha1": "d850fae5df15"
+  },
+  {
+   "path": "app/helpers.py",
+   "bytes": 118,
+   "sha1": "ede4f4642e12"
+  },
+  {
+   "path": "app/main.py",
+   "bytes": 210,
+   "sha1": "9569502f10c2"
+  },
+  {
+   "path": "js/app.js",
+   "bytes": 139,
+   "sha1": "70985b24a026"
+  },
+  {
+   "path": "js/util.js",
+   "bytes": 209,
+   "sha1": "434958dd7c40"
+  },
+  {
+   "path": "sql/001_init.sql",
+   "bytes": 123,
+   "sha1": "d9f55a490223"
+  },
+  {
+   "path": "web/page.jsp",
+   "bytes": 252,
+   "sha1": "c4c6f3150cb8"
+  },
+  {
+   "path": "web/report.jsp",
+   "bytes": 95,
+   "sha1": "9862b8833f1e"
+  },
+  {
+   "path": "web/shared.jsp",
+   "bytes": 101,
+   "sha1": "c25d661b9bdd"
+  }
+ ],
+ "batches": [
+  [
+   "app/__init__.py",
+   "app/helpers.py",
+   "app/main.py",
+   "js/app.js",
+   "js/util.js",
+   "sql/001_init.sql",
+   "web/page.jsp",
+   "web/report.jsp",
+   "web/shared.jsp"
+  ]
+ ],
+ "skipped": {
+  "extension": 1
+ },
+ "skipped_detail": {
+  "extension": [
+   "notes.txt"
+  ]
+ },
+ "coverage_bounds": {
+  "bounds": [
+   {
+    "bound": "max_file_bytes",
+    "kind": "config-bound",
+    "value": 400000,
+    "active": true,
+    "description": "files larger than 400000 bytes are excluded",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "skip_minified",
+    "kind": "config-bound",
+    "value": true,
+    "active": true,
+    "description": "files whose average line length looks generated/minified are excluded",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "redact_secret_files",
+    "kind": "config-bound",
+    "value": true,
+    "active": true,
+    "description": "secret-shaped files (.env, keys, credentials, ...) are excluded by name; their contents never leave the machine",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "exclude_dirs",
+    "kind": "config-bound",
+    "value": [
+     ".git",
+     "node_modules",
+     "vendor",
+     "dist",
+     "build",
+     "__pycache__"
+    ],
+    "active": true,
+    "description": "paths under a directory in ['.git', 'node_modules', 'vendor', 'dist', 'build', '__pycache__'] are excluded",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "exclude_globs",
+    "kind": "config-bound",
+    "value": [
+     "*ambit_probe_*"
+    ],
+    "active": true,
+    "description": "paths matching a glob in ['*ambit_probe_*'] are excluded",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "include_ext",
+    "kind": "config-bound",
+    "value": [
+     ".py",
+     ".js",
+     ".ts",
+     ".tsx",
+     ".jsx",
+     ".java",
+     ".jsp",
+     ".jspf",
+     ".css",
+     ".html",
+     ".go",
+     ".rb",
+     ".php",
+     ".cs",
+     ".sql",
+     ".sh"
+    ],
+    "active": true,
+    "description": "only these extensions are read: ['.py', '.js', '.ts', '.tsx', '.jsx', '.java', '.jsp', '.jspf', '.css', '.html', '.go', '.rb', '.php', '.cs', '.sql', '.sh'] \u2014 every other extension is excluded",
+    "excluded_count": 1,
+    "excluded_files": [
+     "notes.txt"
+    ]
+   },
+   {
+    "bound": "include_globs",
+    "kind": "config-bound",
+    "value": [],
+    "active": false,
+    "description": "not in force \u2014 no include_globs declared, so the scan is not scoped to a subset by this bound",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "binary",
+    "kind": "content-filter",
+    "value": null,
+    "active": true,
+    "description": "content whose bytes are not readable text (whatever the extension) is excluded \u2014 a content-correctness check, not a ScanConfig knob; always in force",
+    "excluded_count": 0,
+    "excluded_files": []
+   },
+   {
+    "bound": "unreadable",
+    "kind": "content-filter",
+    "value": null,
+    "active": true,
+    "description": "a file the OS refused to stat or read (permissions, a broken symlink, a race with a deletion) is excluded \u2014 a content-correctness check, not a ScanConfig knob; always in force",
+    "excluded_count": 0,
+    "excluded_files": []
+   }
+  ],
+  "total_excluded": 1,
+  "honest_empty": false
+ }
+}

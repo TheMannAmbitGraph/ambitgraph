@@ -1,0 +1,4 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/symbols.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/symbols.py | {_MAX_QUALIFIER_COMBOS} qualifier-OR combinations | CAP | `_MAX_QUALIFIER_COMBOS = 8` the refusal names the module's fixed cap of eight combinations
+ambitgraph/symbols.py | {_MAX_QUALIFIER_COMBOS} base-door OR combinations | CAP | `_MAX_QUALIFIER_COMBOS = 8` the refusal names the module's fixed cap of eight combinations

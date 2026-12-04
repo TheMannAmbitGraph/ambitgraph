@@ -1,0 +1,7 @@
+SELECT 1 AS field01;
+SELECT 2 AS field02;
+SELECT 3 AS field03;
+SELECT 4 AS field04;
+SELECT 5 AS field05;
+SELECT 6 AS field06;
+SELECT 7 AS field07;

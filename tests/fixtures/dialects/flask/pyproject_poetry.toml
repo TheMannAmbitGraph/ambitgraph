@@ -1,0 +1,2 @@
+[tool.poetry.dependencies]
+flask = "^3"

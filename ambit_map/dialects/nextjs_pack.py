@@ -153,8 +153,8 @@ def extract(files, model):
 
 
 # The two `app/*/...` globs cover an App Router whose pages are ALL
-# locale-segmented (app/[locale]/page.tsx, app/[locale]/layout.tsx, as in
-# chatbot-ui), which none of the four root-level globs matches.
+# locale-segmented (app/[locale]/page.tsx and app/[locale]/layout.tsx, one
+# folder per language), which none of the four root-level globs matches.
 ENTRY_POINTS = (
     ("app/page.tsx", ""), ("app/layout.tsx", ""),
     ("pages/index.*", ""), ("pages/_app.*", ""),

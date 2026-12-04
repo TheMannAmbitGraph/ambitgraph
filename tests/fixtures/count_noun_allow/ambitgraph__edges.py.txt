@@ -1,0 +1,3 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/edges.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/edges.py | {operands} operands | CAP | `operands > _GO_BUILD_OPERANDS` is the condition of this refusal, and _GO_BUILD_OPERANDS = 1000

@@ -80,6 +80,7 @@ import tokenize
 from pathlib import Path
 
 from .duplication import is_same_site
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from .html_safe import esc, page_opening
 from .merge import (AmbiguousAnchor, UnparseableSource, _base_root_name,
                     _call_signature, _class_free_names,
@@ -514,9 +515,10 @@ def plan_parameterized_merge(cluster: dict, repo, *, prove: bool = False) -> dic
     (see `_provability`). Executes nothing unless `prove` is set."""
     repo = Path(repo)
     if is_same_site(cluster):
+        described = len(cluster.get("members") or [])    # units pointing at the one site
         return _no(f"{cluster.get('id')} is a same-site scan artifact "
-                   f"({len(cluster.get('members') or [])} units describing "
-                   f"one code site) — not duplication; there is nothing to "
+                   f"({described} {count_word(described, 'unit', 'units')} "
+                   f"describing one code site) — not duplication; there is nothing to "
                    f"parameterize")
     members, bad = _resolve_members(cluster, repo)
     if bad:
@@ -784,7 +786,9 @@ def plan_parameterized_merge(cluster: dict, repo, *, prove: bool = False) -> dic
     shared_code = (
         f'"""One shared unit for duplicate cluster {cid} — consolidated by '
         f'AmbitGraph under the four-step safety sequence, per site.\n\n'
-        f'{len(parameters)} ratified parameter(s): {plist}. Each site keeps '
+        f'{len(parameters)} ratified '
+        f'{count_word(len(parameters), "parameter", "parameters")}: {plist}. '
+        f'Each site keeps '
         f'its own definition, which delegates here with its own binding."""'
         f"\n\n\n" + hoist_block + rewritten + "\n")
     try:
@@ -1001,8 +1005,9 @@ def _plain_words(p: dict) -> str:
     it had discovered a fact about the codebase's design."""
     n, sites = len(p["parameters"]), len(p["members"])
     lines = [
-        f"Proposed: one shared implementation with {n} parameter"
-        f"{'' if n == 1 else 's'}, across {sites} sites. Awaiting your "
+        f"Proposed: one shared implementation with {n} "
+        f"{count_word(n, 'parameter', 'parameters')}, across {sites} "
+        f"{count_word(sites, 'site', 'sites')}. Awaiting your "
         f"ratification — nothing has been changed and nothing will be until "
         f"you rule on this.",
         "",
@@ -1280,7 +1285,7 @@ def _iteration_coverage_gap(log: list):
         # without three separate field-by-field checks.
         if not any(c is not it and last in str(c) for c in log):
             return (f"iterating {path!r} manufactured {n} sentinel "
-                    f"elements but the trace never reaches the last one "
+                    f"{count_word(n, 'element', 'elements')} but the trace never reaches the last one "
                     f"({last}) — the body stopped short of the full "
                     f"sequence, which is exactly what a fixed-count "
                     f"truncation (a slice, an early break, an "
@@ -1437,7 +1442,9 @@ def record_parameterized_outputs(plan: dict, repo, n_scenarios: int = 1):
             if vac:
                 return _no(
                     f"this site's behavior could not be characterized at "
-                    f"all (at N={n} sentinel elements: {key} — {vac}) — "
+                    f"all (at N={n} "
+                    f"{count_word(n, 'sentinel element', 'sentinel elements')}: "
+                    f"{key} — {vac}) — "
                     f"every site in a parameterized consolidation must be "
                     f"proven individually, so a site that cannot be "
                     f"pinned refuses the whole proposal; partial proof is "
@@ -1488,8 +1495,10 @@ def record_parameterized_outputs(plan: dict, repo, n_scenarios: int = 1):
     counts = {k: sum(len(p["calls"]) for p in by_n.values())
              for k, by_n in pins.items()}
     return {"ok": True, "pins": pins, "proof_counts": counts,
-            "evidence": f"{len(pins)} sites pinned individually at "
-                        f"{len(_DUAL_ITER_N)} element counts each "
+            "evidence": f"{len(pins)} {count_word(len(pins), 'site', 'sites')} "
+                        f"pinned individually at "
+                        f"{len(_DUAL_ITER_N)} "
+                        f"{count_word(len(_DUAL_ITER_N), 'element count', 'element counts')} each "
                         f"({', '.join(str(n) for n in _DUAL_ITER_N)}), 1 "
                         f"stub scenario per count"
                         + (f" (reconfirmed {n_scenarios}x)"
@@ -1719,8 +1728,9 @@ def build_parameterized_report(cluster: dict, plan: dict, rec: dict,
     w(f"<h1>Consolidated, with proof — duplicate cluster "
       f"{esc(cluster['id'])}</h1>")
     n = len(plan["parameters"])
-    w(f'<p class="sub">{len(plan["members"])} sites · one shared '
-      f'implementation with {n} parameter{"" if n == 1 else "s"} · '
+    w(f'<p class="sub">{len(plan["members"])} '
+      f'{count_word(len(plan["members"]), "site", "sites")} · one shared '
+      f'implementation with {n} {count_word(n, "parameter", "parameters")} · '
       f'<code>{esc(plan["shared_module"])}</code></p>')
     w(f'<div class="demo"><b>Ratified by:</b> {esc(ratification["decided_by"])}'
       f' · proposal <code>{esc(plan["proposal_sha256"][:16])}…</code></div>')
@@ -1735,9 +1745,10 @@ def build_parameterized_report(cluster: dict, plan: dict, rec: dict,
     w("<h2>What was proven, per site</h2><ul class=\"members\">")
     for mm in plan["members"]:
         key = site_key(mm["file"], mm["name"])
+        pinned = rec["proof_counts"].get(key, 0)     # this site's pinned calls
         w(f'<li><code>{esc(mm["file"])}</code> · <code>{esc(mm["name"])}'
           f'</code> — behaves as it did: '
-          f'{rec["proof_counts"].get(key, 0)} pinned calls, green before the '
+          f'{pinned} {count_word(pinned, "pinned call", "pinned calls")}, green before the '
           f'change and green after it.</li>')
     w("</ul>")
     w('<p class="sub">Each site was proven against ITS OWN recorded '

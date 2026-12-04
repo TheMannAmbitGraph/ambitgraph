@@ -102,7 +102,7 @@ class FilterPanel {
     // matches", "2 of 3 files match")
     this._count.innerHTML = "<b>" + escMarkup(s.match) + "</b> of "
       + countNoun(s.total, escMarkup(s.one), escMarkup(s.label))
-      + (s.match === 1 ? " matches" : " match");
+      + countWord(s.match, " matches", " match");
   }
 
   _buildWhole() {

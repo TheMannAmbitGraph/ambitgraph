@@ -1,0 +1,2 @@
+Not source. Present so the scan's include_ext bound really excludes a file
+and coverage_bounds reports a non-zero, non-honest-empty exclusion.

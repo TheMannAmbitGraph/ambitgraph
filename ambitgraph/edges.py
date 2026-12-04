@@ -49,6 +49,7 @@ from . import langs
 from . import pycalls
 from . import symbols as sym
 from . import tables as sql_tables
+from .explain import count_word     # ambitgraph/explain.py: the package's one word chooser
 from .inventory import counted_coverage_bounds, unknown_coverage_bounds
 
 INSTRUMENT = {"name": "ambitgraph.edges", "version": __version__}
@@ -800,7 +801,9 @@ def rb_call_blind_sentences(coverage: dict) -> list:
             f"instead, restricted to names ending in a question mark or "
             f"an exclamation mark, since Ruby forbids a local variable "
             f"or parameter from ending either way — at least "
-            f"{lower_bound} such call sites were found on this scan.",
+            f"{lower_bound} such "
+            f"{count_word(lower_bound, 'call site was', 'call sites were')}"
+            f" found on this scan.",
             langs=frozenset({"rb"})))
     shape_unreachable = coverage.get(RB_CALL_SHAPE_UNREACHABLE, 0)
     if shape_unreachable:
@@ -816,10 +819,15 @@ def rb_call_blind_sentences(coverage: dict) -> list:
     ambiguous = coverage.get(RB_CALL_DEFINER_POOL_AMBIGUOUS, 0)
     if distinct and ambiguous:
         pct = round(100 * ambiguous / distinct)
+        # the subject is the ambiguous names, whose count picks the verb; "they"
+        # is the several definitions that share one name, plural at every count
         out.append(sym.BlindSentence(
             f"{RB_CALL_AMBIGUOUS_SHARE_SENTENCE_PREFIX}: of {distinct} "
-            f"distinct callable names this scan found, {ambiguous} "
-            f"({pct} percent) are defined more than once and so draw no "
+            f"distinct callable {count_word(distinct, 'name', 'names')} this "
+            f"scan found, {ambiguous} "
+            f"({pct} percent) {count_word(ambiguous, 'is', 'are')} defined "
+            f"more than once and so "
+            f"{count_word(ambiguous, 'draws', 'draw')} no "
             f"call edge under any name they share.",
             langs=frozenset({"rb"})))
     return out

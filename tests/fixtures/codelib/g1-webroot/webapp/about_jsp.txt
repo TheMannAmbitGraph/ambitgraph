@@ -1,0 +1,6 @@
+<%@ include file="/WEB-INF/shared/helper.jsp" %>
+<%!
+    public String r() { String s = "SELECT * FROM t"; return s; }
+    public void useHelper() { helperFn(); }
+%>
+<script src="js/app.js"></script>

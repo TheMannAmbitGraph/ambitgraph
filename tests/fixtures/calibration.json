@@ -1,0 +1,71 @@
+{
+ "provenance": {
+  "what": "The calibration bar's two real runs, reduced to NUMBERS ONLY.",
+  "why": "the bar would skip wherever the original run artifacts are absent \u2014 every CI leg and every fresh clone \u2014 so the cost promise was never re-proven by the machine",
+  "source": "the meter.json and inventory.json of the two real runs",
+  "contains": "per-stage token counts and a file/byte census. No paths, no filenames, no file content \u2014 the scanned tree does not enter this repo.",
+  "regenerate": "re-run the generator against the real run artifacts; test_the_fixture_still_matches_the_real_runs_when_present fails if these numbers drift from the real artifacts"
+ },
+ "runs": {
+  "run-a": {
+   "census": {
+    "files": 1926,
+    "bytes": 29041043
+   },
+   "meter": {
+    "stages": {
+     "extract": {
+      "output_tokens": 1950091,
+      "total_tokens": 17449916
+     },
+     "cluster": {
+      "output_tokens": 853638,
+      "total_tokens": 1725366
+     },
+     "roles": {
+      "output_tokens": 2598166,
+      "total_tokens": 18481239
+     },
+     "vocab": {
+      "output_tokens": 669752,
+      "total_tokens": 4298073
+     },
+     "suggest": {
+      "output_tokens": 187904,
+      "total_tokens": 568722
+     },
+     "characterize-dup043": {
+      "output_tokens": 266,
+      "total_tokens": 42558
+     }
+    }
+   }
+  },
+  "run-b": {
+   "census": {
+    "files": 285,
+    "bytes": 1935134
+   },
+   "meter": {
+    "stages": {
+     "extract": {
+      "output_tokens": 708043,
+      "total_tokens": 2195226
+     },
+     "cluster": {
+      "output_tokens": 109623,
+      "total_tokens": 324837
+     },
+     "roles": {
+      "output_tokens": 539092,
+      "total_tokens": 3256102
+     },
+     "suggest": {
+      "output_tokens": 28174,
+      "total_tokens": 47982
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "demo",
+  "dependencies": {
+    "koa": "^2.0.0"
+  }
+}

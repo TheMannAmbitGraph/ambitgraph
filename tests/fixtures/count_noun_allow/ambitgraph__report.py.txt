@@ -1,0 +1,7 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/report.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/report.py | {len(open_groups)} bulk groups still to accept | CAP | `len(open_groups) > shown_groups`: the note prints only when more open groups exist than were drawn, and the drawn count is capped at _BULK_GROUPS_CAP = 100, so the count is at least 101
+ambitgraph/report.py | {kept_u} of the {all_u} units | CAP | `len(open_groups) > shown_groups`: the note prints only above the 100-group cap, and every group holds at least one unit, so all_u is at least 101
+ambitgraph/report.py | {len(queue)} flagged units | CAP | `len(queue) > len(drawn_queue)`: the note prints only when the queue exceeds the drawn cut, which is capped at _QUEUE_CAP = 40, so the count is at least 41
+ambitgraph/report.py | {singular}s | SPELLED | `singular` the noun count_phrase is handed by each caller, every one of which ("duplicate cluster", "flagged unit", "bulk group" ...) takes its plural with an s; count_word chooses between the two
+ambitgraph/report.py | " — same body, different name" if len(hooks) > 1 else " — same body in both places" | STATEMENTS | the example says whether the two copies carry different names or one name in both places, not the number of a word

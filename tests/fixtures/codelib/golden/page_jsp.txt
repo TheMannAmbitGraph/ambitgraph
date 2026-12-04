@@ -1,0 +1,10 @@
+<%@ include file="/shared/util.jsp" %>
+<%--
+  golden page -- renders the widget.
+--%>
+<%!
+    /** Renders the widget. */
+    public String render(int id) {
+        return renderWidget(id);
+    }
+%>

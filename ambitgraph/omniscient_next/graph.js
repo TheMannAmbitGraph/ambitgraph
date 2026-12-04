@@ -543,7 +543,7 @@ class SingleGraph {
        esc(fit(g.IN.size+' in · '+g.OUT.length+' out · #'+this.rankOf(seed.in)+' most connected',
                196, 10, false))+'</text>';
     s+='<text x="524" y="'+(seedY+108)+'" font-size="10" letter-spacing=".5" fill="var(--dim)">'+
-       esc(fit(seed.sy+(seed.sy===1?' symbol':' symbols'), 196, 10, false))+'</text>';
+       esc(fit(seed.sy+' '+countWord(seed.sy, 'symbol', 'symbols'), 196, 10, false))+'</text>';
     s+='<text x="524" y="'+(seedY+138)+'" font-size="11" font-weight="700" fill="var(--accent)" '+
        'data-open-whole="1" style="cursor:pointer">↗ see on the Whole map</text>';
 
@@ -561,7 +561,7 @@ class SingleGraph {
       const metaRoom=OUT_GRAPH_X - textW(OUT_GRAPH, 9.5, false)
                      - OUT_GAP - OUT_META_X;
       s+='<text x="'+OUT_META_X+'" y="'+(yy+32)+'" font-size="9.5" fill="var(--muted)">'+
-         esc(fit(n.f+' · '+(r.call? 'calls ×'+r.sites+(r.sites===1?' site':' sites') : 'include'),
+         esc(fit(n.f+' · '+(r.call? 'calls ×'+r.sites+' '+countWord(r.sites, 'site', 'sites') : 'include'),
                  metaRoom, 9.5, false))+'</text>';
       s+='<text x="'+OUT_LIB_X+'" y="'+(yy+32)+'" text-anchor="end" font-size="9.5" font-weight="700" '+
          'fill="var(--accent)" data-lib="'+r.j+'" style="cursor:pointer">'+OUT_LIB+'</text>';
@@ -795,11 +795,11 @@ class SingleGraph {
     // one direction's kinds of link, worded as the Library's Connections words a
     // file: "include" when an include links it, "calls ×N sites" when calls do
     const kinds=d=>[d.inc ? 'include' : '',
-      d.call ? 'calls ×'+esc(d.sites)+(d.sites===1?' site':' sites') : ''].filter(Boolean).join(' · ');
+      d.call ? 'calls ×'+esc(d.sites)+' '+countWord(d.sites, 'site', 'sites') : ''].filter(Boolean).join(' · ');
     // a row's second line: each direction the file is linked in, with that direction's
     // kinds, and the Filter's minimum named on a direction that falls under it
     const way=(words,d)=>words+' · '+kinds(d)+
-      (d.below ? ' · below the Filter\'s minimum of '+esc(this.filter.minW)+' call sites' : '');
+      (d.below ? ' · below the Filter\'s minimum of '+countNoun(this.filter.minW, 'call site', 'call sites') : '');
     // a row's call sites over both directions, the number its column sorts by
     const sitesOf=r=>(r.inbound ? r.inbound.sites : 0)+(r.outbound ? r.outbound.sites : 0);
     const said=r=> r.inbound && r.outbound

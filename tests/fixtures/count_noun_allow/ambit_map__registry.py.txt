@@ -1,0 +1,18 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambit_map/registry.py.
+# path | the source text matched | CLASS | evidence
+ambit_map/registry.py | GREETING = ("AmbitGraph — mapped {files} file(s) | INFLECTED | `orchestrate.greeting` formats GREETING and returns it through inflect_counts
+ambit_map/registry.py | "{units} unit(s) · {tables} table(s) · this command sent nothing off " | INFLECTED | `orchestrate.greeting` formats GREETING and returns it through inflect_counts
+ambit_map/registry.py | GREETING_ONCE = ("AmbitGraph — mapped {files} file(s) | INFLECTED | `orchestrate.greeting` formats GREETING_ONCE and returns it through inflect_counts
+ambit_map/registry.py | "{units} unit(s) · {tables} table(s) · this command sent nothing " | INFLECTED | `orchestrate.greeting` formats GREETING_ONCE and returns it through inflect_counts
+ambit_map/registry.py | ENVELOPE_CLAUSE = "{n} file(s) | INFLECTED | `orchestrate.greeting` appends ENVELOPE_CLAUSE to the line it returns through inflect_counts
+ambit_map/registry.py | UNIT_STORY_FNS = "{n} function(s)" | INFLECTED | `registry.unit_story` passes UNIT_STORY_FNS.format(n=f) through inflect_counts
+ambit_map/registry.py | UNIT_STORY_CLASSES = "{n} class(es)" | INFLECTED | `registry.unit_story` takes UNIT_STORY_CLASSES as its class_word default and passes class_word.format(n=c) through inflect_counts
+ambit_map/registry.py | UNIT_STORY_OTHER = "{n} other named symbol(s)" | INFLECTED | `registry.unit_story` passes UNIT_STORY_OTHER.format(n=other) through inflect_counts
+ambit_map/registry.py | UNIT_STORY_TABLES = "touches {n} table(s)" | INFLECTED | `registry.unit_story` passes UNIT_STORY_TABLES.format(n=t) through inflect_counts
+ambit_map/registry.py | SUPABASE_SUMMARY_PARTIAL = ("{n} Supabase table(s) | INFLECTED | `registry.supabase_summary` returns SUPABASE_SUMMARY_PARTIAL.format(n=n, m=m) through inflect_counts
+ambit_map/registry.py | SUPABASE_SUMMARY_ALL = ("{n} Supabase table(s) | INFLECTED | `registry.supabase_summary` returns SUPABASE_SUMMARY_ALL.format(n=n) through inflect_counts
+ambit_map/registry.py | CENSUS_MORE = " · +{f} file(s) in {k} more extension(s)" | INFLECTED | `orchestrate._rank_extensions` appends CENSUS_MORE.format(f=..., k=...) to the census through inflect_counts
+ambit_map/registry.py | ENVELOPE_WARNING = ("{n} file(s) | INFLECTED | `orchestrate.run_scan` prints ENVELOPE_WARNING.format(...) through inflect_counts
+ambit_map/registry.py | SIZE_ENVELOPE_BOUND = ("size envelope — this repository has {n} file(s) | INFLECTED | `registry.size_envelope_bound` returns SIZE_ENVELOPE_BOUND.format(...) through inflect_counts
+ambit_map/registry.py | SCAN_TIMED_OUT_SIZE_CLAUSE = ("this repository has {n} file(s) | INFLECTED | `orchestrate.run_scan` builds its stop clause from SCAN_TIMED_OUT_SIZE_CLAUSE through inflect_counts
+ambit_map/registry.py | SCAN_TIMED_OUT_PLAIN_CLAUSE = "this repository has {n} file(s);" | INFLECTED | `orchestrate.run_scan` builds its stop clause from SCAN_TIMED_OUT_PLAIN_CLAUSE through inflect_counts

@@ -1,0 +1,6 @@
+<%@ page language="java" %>
+<%!
+public class Helper {
+    public Helper(int n) {}
+}
+%>

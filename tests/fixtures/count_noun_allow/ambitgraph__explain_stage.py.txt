@@ -1,0 +1,4 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/explain_stage.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/explain_stage.py | at most %d lines | CAP | `DEFINITION_MAX_LINES = 60` is the module constant the sentence names, a cap of sixty lines
+ambitgraph/explain_stage.py | at most %d characters | CAP | `CARD_MAX_CHARS = 120` is the module constant the sentence names, a cap of one hundred and twenty characters

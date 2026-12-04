@@ -1,0 +1,4 @@
+from supabase import create_client
+""" supabase.from('in_a_docstring').select('*') """
+client = create_client(url, key)
+rows = client.from('py_table').select('*')

@@ -1,0 +1,5 @@
+<%!
+    public String renderWidget(int id) {
+        return "<div>" + id + "</div>";
+    }
+%>

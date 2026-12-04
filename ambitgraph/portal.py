@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .explain import count_word
 from .html_safe import link_refusal
 from .shell import GLYPHS
 
@@ -649,7 +650,8 @@ def load_portal(path) -> PortalConfig:
         _validate_group(path, g, seen_ids, seen_screen_targets, docs_paths)
     if len(seen_screen_targets) > MAX_DESCENT_JUMPS:
         raise PortalError(
-            f"{path}: {len(seen_screen_targets)} screen tiles across all "
+            f"{path}: {len(seen_screen_targets)} "
+            f"{count_word(len(seen_screen_targets), 'screen tile', 'screen tiles')} across all "
             f"groups exceed the descent row's cap of {MAX_DESCENT_JUMPS} "
             f"({', '.join(seen_screen_targets)}) — trim the count")
 

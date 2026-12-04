@@ -1,0 +1,3 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/omniscient_next/__init__.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/omniscient_next/__init__.py | {bound} characters | CAP | `bound = edge_coverage.get("call_name_min_length")` the bound is the run's call_name_min_length, which the engine writes as MIN_CALL_NAME_LEN (edges.py:6935, "call_name_min_length": MIN_CALL_NAME_LEN), a fixed 4 (edges.py:59, MIN_CALL_NAME_LEN = 4)

@@ -1,0 +1,56 @@
+{
+ "clusters": [
+  {
+   "size": 3,
+   "medoid": "plugins/lamp/switch.py::register_entities",
+   "members": [
+    {
+     "anchor": "plugins/lamp/dimmer.py::register_entities",
+     "file": "plugins/lamp/dimmer.py",
+     "line": 20,
+     "drift": 0.0
+    },
+    {
+     "anchor": "plugins/lamp/scene.py::register_entities",
+     "file": "plugins/lamp/scene.py",
+     "line": 21,
+     "drift": 0.05
+    },
+    {
+     "anchor": "plugins/lamp/switch.py::register_entities",
+     "file": "plugins/lamp/switch.py",
+     "line": 22,
+     "drift": 0.1
+    }
+   ],
+   "mean_similarity": 0.9124,
+   "mean_drift": 0.05,
+   "id": "dup001"
+  },
+  {
+   "size": 2,
+   "medoid": "plugins/meter/gauge.py::setup_platform",
+   "members": [
+    {
+     "anchor": "plugins/meter/dial.py::setup_platform",
+     "file": "plugins/meter/dial.py",
+     "line": 31,
+     "drift": 0.0
+    },
+    {
+     "anchor": "plugins/meter/gauge.py::setup_platform",
+     "file": "plugins/meter/gauge.py",
+     "line": 32,
+     "drift": 0.1
+    }
+   ],
+   "mean_similarity": 0.8611,
+   "mean_drift": 0.05,
+   "id": "dup002"
+  }
+ ],
+ "stats": {
+  "next_cluster_id": 3,
+  "retired_ids": []
+ }
+}

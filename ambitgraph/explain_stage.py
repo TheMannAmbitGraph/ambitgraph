@@ -67,6 +67,7 @@ from collections import Counter
 from typing import NamedTuple
 
 from . import langs, symbols, text_capture
+from .explain import count_word
 
 #: The results file's shape version. An absent version reads as 1, and a
 #: version-1 file carries no definition lines.
@@ -789,18 +790,25 @@ def _instructions(capture, batch_names=None):
         "",
         "## Excerpts and definition text",
         "Each file's excerpt, and each document beside it, is quoted at most "
-        "%d lines or %d characters, whichever ends first; a cut excerpt says "
+        "%d %s or %d %s, whichever ends first; a cut excerpt says "
         "so, so an answer is never written as if it had seen the whole file. "
         "Every excerpt line carries its line number in the file. Each document "
         "is quoted once per batch file, under its documents heading."
-        % (QUOTE_BOUNDS["lines"], QUOTE_BOUNDS["chars"]),
+        % (QUOTE_BOUNDS["lines"],
+           count_word(QUOTE_BOUNDS["lines"], "line", "lines"),
+           QUOTE_BOUNDS["chars"],
+           count_word(QUOTE_BOUNDS["chars"], "character", "characters")),
         "A definition's own text is read from this run's capture, cut at %s "
-        "lines or %s characters, whichever ends first. %s A definition whose "
+        "%s or %s %s, whichever ends first. %s A definition whose "
         "own lines are inside its file's quoted excerpt is pointed to by its "
         "line numbers rather than quoted again. A class is given its own lines "
         "up to its first member, plus its members' signatures. A definition "
         "past the capture's bound is not asked."
-        % (bounds.get("lines"), bounds.get("chars"), BOUNDARY_SENTENCE),
+        % (bounds.get("lines"),
+           count_word(bounds.get("lines"), "line", "lines"),
+           bounds.get("chars"),
+           count_word(bounds.get("chars"), "character", "characters"),
+           BOUNDARY_SENTENCE),
         "",
         "## Where the answers go",
         "Either door reaches the same file. Through the workflow script, each "

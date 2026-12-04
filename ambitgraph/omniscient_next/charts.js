@@ -508,7 +508,7 @@ const CodeCharts = (function () {
     return '<div class="ch-chips">' + Object.keys(byName).sort().map(name =>
       '<span class="ch-chip" style="border-left-color:' + COLOUR.call + '">' +
       esc(name) + "<i>" + countNoun(byName[name].length, "call", "calls") +
-      (byName[name].length === 1 ? " · line " : " · lines ") +
+      countWord(byName[name].length, " · line ", " · lines ") +
       esc(byName[name].join(", ")) + "</i></span>"
     ).join("") + "</div>";
   }

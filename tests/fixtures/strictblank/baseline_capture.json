@@ -1,0 +1,38 @@
+{
+  "fixtures": {
+    ".java": "public class Greeter {\n  // returns a greeting\n  public String greet(String name) {\n    return \"hi // not a comment\";\n  }\n}\n",
+    ".jsp": "<html>\n<%-- a jsp comment mentioning isGatekept( --%>\n<p>Don't stop -- an apostrophe in prose</p>\n<%! \n  // a java line comment with a fake \"string\n  public String greet(String name) {\n    return \"hi // not a comment\";\n  }\n%>\n<a href=\"https://example.com/x\">link</a>\n</html>\n",
+    ".py": "# a hash comment\ndef greet(name):\n    \"\"\"docstring with a # inside\"\"\"\n    return \"hi # not a comment\"\n",
+    ".sh": "#!/bin/sh\n# a comment\necho \"hi # not a comment\"\n",
+    ".sql": "-- a line comment\n/* a block comment */\nCREATE TABLE t (id INT);  -- trailing 'quoted' comment\n",
+    ".ts": "// a comment\nconst f = (x) => {\n  const s = `multi\nline ${x} /* not a comment */`;\n  return s;\n};\n"
+  },
+  "outputs": {
+    ".java": {
+      "blank_comments_only": "public class Greeter {\n                       \n  public String greet(String name) {\n    return \"hi // not a comment\";\n  }\n}\n",
+      "blank_for_ext": "public class Greeter {\n                       \n  public String greet(String name) {\n    return                      ;\n  }\n}\n",
+      "blank_for_gate_matching": "public class Greeter {\n                       \n  public String greet(String name) {\n    return \"                   \";\n  }\n}\n"
+    },
+    ".jsp": {
+      "blank_comments_only": "<html>\n                                              \n<p>Don't stop -- an apostrophe in prose</p>\n<%! \n                                            \n  public String greet(String name) {\n    return \"hi // not a comment\";\n  }\n%>\n<a href=\"https://example.com/x\">link</a>\n</html>\n",
+      "blank_for_ext": "<html>\n                                              \n<p>Don't stop -- an apostrophe in prose</p>\n<%! \n                                            \n  public String greet(String name) {\n    return                      ;\n  }\n%>\n<a href=\"https://example.com/x\">link</a>\n</html>\n",
+      "blank_for_gate_matching": "      \n                                              \n                                           \n<%! \n                                            \n  public String greet(String name) {\n    return \"                   \";\n  }\n%>\n                                        \n       \n"
+    },
+    ".py": {
+      "blank_comments_only": "                \ndef greet(name):\n    \"\"\"docstring with a # inside\"\"\"\n    return \"hi # not a comment\"\n",
+      "blank_for_ext": "                \ndef greet(name):\n                                   \n    return                     \n"
+    },
+    ".sh": {
+      "blank_comments_only": "         \n           \necho \"hi # not a comment\"\n",
+      "blank_for_ext": "         \n           \necho                     \n"
+    },
+    ".sql": {
+      "blank_comments_only": "                 \n                     \nCREATE TABLE t (id INT);                              \n",
+      "blank_for_ext": "                 \n                     \nCREATE TABLE t (id INT);                              \n"
+    },
+    ".ts": {
+      "blank_comments_only": "            \nconst f = (x) => {\n  const s = `multi\nline ${x} /* not a comment */`;\n  return s;\n};\n",
+      "blank_for_ext": "            \nconst f = (x) => {\n  const s =       \n                              ;\n  return s;\n};\n"
+    }
+  }
+}

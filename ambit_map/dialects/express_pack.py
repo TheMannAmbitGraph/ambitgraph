@@ -264,7 +264,7 @@ def extract(files, model):
 
 
 # The two `src/main.*` globs cover a project whose bootstrap is
-# src/main.ts (node-express-realworld-example-app is one), which none
+# src/main.ts (a typical Express example application is one), which none
 # of the six root and src/index globs matches.
 ENTRY_POINTS = (
     ("app.ts", ""), ("app.js", ""), ("server.ts", ""), ("server.js", ""),

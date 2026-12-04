@@ -1,0 +1,5 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/omniscient_next/library.js.
+# path | the source text matched | CLASS | evidence
+ambitgraph/omniscient_next/library.js | missing + " of this file's functions | PARTITIVE | "1 of this file's functions": the functions of one file, named as the whole set
+ambitgraph/omniscient_next/library.js | esc(row.short_name_min) + " characters | CAP | `if (row.short_name_min)` the sentence is built only inside this test, and row.short_name_min holds only the run's call_name_min_length (omniscient_next/__init__.py:538, read at :1152), which the engine writes as MIN_CALL_NAME_LEN (edges.py:6935, "call_name_min_length": MIN_CALL_NAME_LEN), a fixed 4 (edges.py:59, MIN_CALL_NAME_LEN = 4)
+ambitgraph/omniscient_next/library.js | row.same_name_lines.length + " times | FLOOR2 | `if (group && row.callers.length)` the sentence is built only inside this test, and group is `row.same_name_lines && row.same_name_lines.length >= 2` (the line `const group = ...` above), so the file defines the name two or more times

@@ -31,6 +31,8 @@ from .codelib import _dup_for_unit, _judged_for_unit, _ruling_for_unit
 from .duplication import distinct_sites as _distinct_sites
 from .duplication import is_same_site as _is_same_site
 from .duplication import real_cluster_rate as _real_cluster_rate
+# ambitgraph/explain.py: the package's one chooser of a word's number from a count
+from .explain import count_word
 from .tables import fold_unit_table_ops
 
 
@@ -506,7 +508,7 @@ def _topbar(run_count: int, portal=None, action_items=None,
     parts.append('<div class="cp-tb-meta">'
              f'<span class="cp-tb-pill">{run_count} '
              # '·' is the page's joiner everywhere, the pill's included
-             f'run{"s" if run_count != 1 else ""} · local disk</span>'
+             f'{count_word(run_count, "run", "runs")} · local disk</span>'
              # the badge explains itself: READ-ONLY beside visible Edit
              # buttons reads as a contradiction without the tooltip
              '<span class="cp-tb-badge" title="this page writes nothing '
@@ -597,7 +599,8 @@ def same_site_artifacts(run: dict) -> list:
             out.append({"id": cluster["id"],
                         "site": f'{site["file"]}:{site.get("line", "?")}',
                         "units": count,
-                        "why": f"{count} units described one code site"})
+                        "why": f"{count} {count_word(count, 'unit', 'units')} "
+                               "described one code site"})
     return out
 
 
@@ -631,7 +634,7 @@ def audit_findings(run: dict) -> list:
 
     @param run: one run record, holding "duplication", "ratified", and "merge_carry" (dict)
     @return: findings sorted by severity descending then id, each a dict of
-        id/size/spread/severity/status/similarity/evidence/members plus an optional
+        id, size, spread, severity, status, similarity, evidence and members plus an optional
         "succeeds" or "residue_of" key (list)
     """
     # duplication section, deduplication findings the run actually produced
@@ -738,7 +741,8 @@ def what_changed(run: dict, runs_by_name: dict) -> str:
                  f'{removed_count} removed']
     else:
         parts = [f'vs {run.get("baseline_name") or "baseline"}: '
-                 f'{len(delta_list)} new or changed-in-place units, '
+                 f'{len(delta_list)} new or changed-in-place '
+                 f'{count_word(len(delta_list), "unit", "units")}, '
                  f'{removed_count} removed']
     if base:
         base_rate = honest_dup_rate(base)
@@ -1017,7 +1021,26 @@ section[data-screen="urcode"].on { background:var(--bg); padding:0; margin:0 cal
 .screens .progressbar { top:46px; }
 """ + _next.embed_css() + "\n"
 
-_SHELL_JS = """/* Shared helpers: storage, element lookups, ARIA state, screens and panels. */
+
+def _page_script_function(name: str) -> str:
+    """Return one top-level function of the page scripts' escape.js, exactly as its source reads.
+    Logic: the Cockpit's script carries the page scripts' own word chooser rather than a copy
+    of it, so the Cockpit and the map page choose a word's number by the same code; the
+    declaration runs from its column-0 `function name(` line to the first line that is a
+    lone closing brace.
+
+    @param name: the function's name, e.g. "countWord" (str)
+    @return: the function's declaration, ending in a newline (str)
+    @raise ValueError: when escape.js declares no such function at column 0
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(_next.__file__)), "escape.js")
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    start = text.index("\nfunction " + name + "(") + 1
+    return text[start:text.index("\n}\n", start) + 3]
+
+
+_SHELL_JS = _page_script_function("countWord") + """/* Shared helpers: storage, element lookups, ARIA state, screens and panels. */
 var PG_SCREENS = 'section[data-screen]';
 var PG_OPEN_SCREEN = 'section[data-screen].on';
 var PG_PANEL_CLASS = 'cp-panel';
@@ -1669,7 +1692,8 @@ function peDrawDiff(card, asset) {
     return;
   }
   diffBox.appendChild(pgMake('div', PE_HEAD, 'compared with the file on disk: ' + rows.length +
-    ' changed line' + (rows.length === 1 ? '' : 's') + ' — the full unified diff is also written at apply time'));
+    ' ' + countWord(rows.length, 'changed line', 'changed lines') +
+    ' — the full unified diff is also written at apply time'));
   rows.slice(0, PE_SHOWN).forEach(function (row) {
     var added = row[0] === '+';
     diffBox.appendChild(pgMake('div', added ? 'mds-diff__add' : 'mds-diff__del', (added ? '+ ' : '− ') + row[1]));
@@ -1985,7 +2009,7 @@ def _audits_jumps(runs: list, active: str, depth: str = "auto") -> str:
     # several runs the jump says so.
     scope = " · all runs" if n_runs > 1 else ""
     jumps = [("audits-scans", "#/audits/scans", "ic-map", "Scans",
-              f'{n_runs} run{"s" if n_runs != 1 else ""}'),
+              f'{n_runs} {count_word(n_runs, "run", "runs")}'),
              ("audits-ratify", "#/audits/ratify", "ic-scale", "Ratify",
               f"{n_open} open{scope}")]
     # only the runs that will actually draw a board feed this jump's count; the rest carry no
@@ -1999,7 +2023,7 @@ def _audits_jumps(runs: list, active: str, depth: str = "auto") -> str:
                      for run in board_runs)
         jumps.append(("audits-library", "#/audits/library", "ic-layers",
                       "Code library",
-                      f'{n_units} unit{"s" if n_units != 1 else ""}'))
+                      f'{n_units} {count_word(n_units, "unit", "units")}'))
     jump_parts = ['<nav class="cp-hero__jumps" aria-label="Audits destinations">']
     for name, href, icon, label, count in jumps:
         is_active = name == active
@@ -2092,9 +2116,9 @@ def _deterministic_card(run: dict) -> str:
             f'Library</a></div>'
             f'<div class="chips">'
             f'<div class="chip" data-ui-kind="data"><b>{esc(str(len(files)))}'
-            f'</b><span>files read</span></div>'
+            f'</b><span>{count_word(len(files), "file", "files")} read</span></div>'
             f'<div class="chip" data-ui-kind="data"><b>{esc(str(symbol_count))}</b>'
-            f'<span>symbols measured</span></div>'
+            f'<span>{count_word(symbol_count, "symbol", "symbols")} measured</span></div>'
             f'<div class="chip" data-ui-kind="data"><b>free plane only</b>'
             f'<span>extract · cluster · roles · suggest not run — nothing '
             f'modeled, nothing to ratify</span></div>'
@@ -2141,8 +2165,8 @@ def _run_cards(runs: list) -> str:
             reasons = ", ".join(sorted({x.get("reason") or "?"
                                         for x in rejected}))
             harvest_note = (f'<div class="artnote artnote--warn">'
-                            f'{len(rejected)} unit'
-                            f'{"s" if len(rejected) != 1 else ""} rejected at '
+                            f'{len(rejected)} '
+                            f'{count_word(len(rejected), "unit", "units")} rejected at '
                             f'harvest ({esc(reasons)}) — names the engine '
                             f'refused to trust; see results/extract.json'
                             f'</div>')
@@ -2164,28 +2188,33 @@ def _run_cards(runs: list) -> str:
         # the definition must be reachable FROM the term — the tooltip'd
         # labels and the MODELED tag are keyboard-operable jumps to the
         # screen's glossary (the .term idiom Ratify already taught)
+        # each count chip reads its label by its own number: "1 unit", "2 units"
+        n_units, n_families = stats.get("units", ""), stats.get("families", "")
+        n_queue = open_queue_count(run)
         for value, label in [
-                (stats.get("units", ""), "units"),
-                (stats.get("families", ""),
+                (n_units, count_word(n_units, "unit", "units")),
+                (n_families,
                  '<span class="term" role="link" tabindex="0" '
                  'data-goto-glossary title="units sharing the same '
                  'structural shape, grouped by the scan">structural '
-                 'families</span>'),
+                 + count_word(n_families, "family", "families") + '</span>'),
                 (f'{round(honest_dup_rate(run) * 100, 1)}%',
                  'in duplicate clusters '
                  + _method("MODELED", "computed from a formula, not "
                            "measured — this one: distinct duplicate "
                            "sites ÷ fingerprinted units", jump=True)),
-                (honest_clusters, "duplicate clusters"),
+                (honest_clusters,
+                 count_word(honest_clusters, "duplicate cluster", "duplicate clusters")),
                 # the OPEN count — the same number the Ratify jump shows,
                 # so Overview and Ratify tell one story. "units"
                 # spelled out: the burnline's "findings open" is a
                 # DIFFERENT metric and the two must never read alike.
-                (open_queue_count(run),
+                (n_queue,
                  '<span class="term" role="link" tabindex="0" '
                  'data-goto-glossary title="the open advisory queue — '
                  'nothing changes until you export your rulings and '
-                 'ingest them with ambit ratify">units need your ruling'
+                 'ingest them with ambit ratify">'
+                 + count_word(n_queue, "unit needs", "units need") + ' your ruling'
                  '</span>'),
                 # gate POSTURE, derived from data the payload already
                 # carries. It describes what the gate can
@@ -2399,8 +2428,9 @@ def _overview(runs, events, damaged=None, library=None,
     det_note = (f' {n_det} deterministic — the free plane only, nothing '
                 f'modeled or ratifiable there.' if n_det else '')
     return (_hero("overview", "Overview",
-                  f'{len(runs)} scan runs on this disk — every count read '
-                  f'from their artifacts just now.{det_note} The '
+                  f'{len(runs)} {count_word(len(runs), "scan run", "scan runs")} '
+                  f'on this disk — every count read '
+                  f'from {count_word(len(runs), "its", "their")} artifacts just now.{det_note} The '
                   f'duplication % is '
                   + _method("MODELED") + ': distinct duplicate sites ÷ '
                   'fingerprinted units — a formula, not a raw read.')
@@ -2971,15 +3001,18 @@ def _deleg_explainer(delegation: dict) -> str:
         ex_dep = next((anchor for anchor in deps
                        if (delegation["by_anchor"].get(anchor) or {}).get("role")
                        != "structure_owner"), deps[0])
+        # the nouns and verbs of the example, chosen once by the dependent count
+        units_point = count_word(count, "unit points", "units point")
+        places = count_word(count, "place", "places")
+        units_delegate = count_word(count, "unit delegates", "units delegate")
         example = (
             f'<p>A real example from this scan: <code>{esc(ex_dep)}</code> '
             f'does not define its own shape &mdash; the assistant judged '
             f'that it hands that job to <code>{esc(owner_anchor)}</code>. '
-            f'{count} unit{"s" if count != 1 else ""} point{"" if count != 1 else "s"} '
+            f'{count} {units_point} '
             f'at <code>{esc(owner_anchor)}</code> the same way, so a change to it '
-            f'would be felt in {count} place{"s" if count != 1 else ""}. That is '
-            f'what &quot;{count} unit{"s" if count != 1 else ""} delegate'
-            f'{"" if count != 1 else "s"} to it&quot; means below — the '
+            f'would be felt in {count} {places}. That is '
+            f'what &quot;{count} {units_delegate} to it&quot; means below — the '
             f'number counts the units POINTING AT that row&#39;s '
             f'definition, and the list is sorted so the most-leaned-on '
             f'definitions come first.</p>')
@@ -3036,17 +3069,18 @@ def _delegation_panel(run: dict, summary: bool,
         # would read "0 name a target not mapped")
         split_parts = []
         if nr:
-            split_parts.append(f'{fmt(nr)} name{"" if nr != 1 else "s"} '
+            split_parts.append(f'{fmt(nr)} {count_word(nr, "names", "name")} '
                                f'a mapped unit')
         if nd:
-            split_parts.append(f'{fmt(nd)} name{"" if nd != 1 else "s"} '
+            split_parts.append(f'{fmt(nd)} {count_word(nd, "names", "name")} '
                                f'a target not mapped as a unit')
         w.append(
             f'<div class="artnote">The delegation list is not drawn for a '
             f'superseded scan — <b>{esc(successor)}</b> rescanned this '
             f'repository. Its judged edges, counted: {fmt(ne)} of '
-            f'{fmt(delegation["units_total"])} unit{"s" if ne != 1 else ""} '
-            f'name{"" if ne != 1 else "s"} a delegate '
+            f'{fmt(delegation["units_total"])} '
+            f'{count_word(delegation["units_total"], "unit", "units")} '
+            f'{count_word(ne, "names", "name")} a delegate '
             f'({" · ".join(split_parts)}). To draw them here, rebuild '
             f'with <code>ambit cockpit --depth full</code>.</div>')
     else:
@@ -3056,30 +3090,33 @@ def _delegation_panel(run: dict, summary: bool,
         # section that did not render
         pops = []
         if nr:
-            pops.append(f'<b>{fmt(nr)}</b> edge{"s" if nr != 1 else ""} '
-                        f'name{"" if nr != 1 else "s"} another mapped '
+            pops.append(f'<b>{fmt(nr)}</b> '
+                        f'{count_word(nr, "edge names", "edges name")} another mapped '
                         f'unit (ranked below)')
         if nd:
-            pops.append(f'<b>{fmt(nd)}</b> name{"s" if nd == 1 else ""} '
+            pops.append(f'<b>{fmt(nd)}</b> {count_word(nd, "names", "name")} '
                         f'something this scan did not map as a unit '
                         f'(listed at the end)')
         if nn:
-            pops.append(f'<b>{fmt(nn)}</b> unit{"s" if nn != 1 else ""} '
-                        f'carr{"y" if nn != 1 else "ies"} no record — '
+            pops.append(f'<b>{fmt(nn)}</b> '
+                        f'{count_word(nn, "unit carries", "units carry")} no record — '
                         f'absence means the code did not make a delegate '
                         f'visible to the classifier, never that nothing '
                         f'uses the unit')
         # the explicit arithmetic, spelled out — only where there are two
-        # parts to add
-        resum = (f' The parts re-sum: {fmt(nr)} + {fmt(nd)} = {fmt(ne)} '
-                 f'edges; {fmt(ne)} + {fmt(nn)} = '
-                 f'{fmt(delegation["units_total"])} units.'
-                 if nr and nd and nn else "")
+        # parts to add; with every part at one or more, edges are two or
+        # more and units three or more, so both nouns stay plural
+        resum = ""
+        if nr and nd and nn:
+            resum = (f' The parts re-sum: {fmt(nr)} + {fmt(nd)} = {fmt(ne)} '
+                     f'edges; {fmt(ne)} + {fmt(nn)} = '
+                     f'{fmt(delegation["units_total"])} units.')
         w.append(
             f'<p class="facts">The classify stage — an assistant reading '
             f'this repository — recorded a delegate for '
             f'<b>{fmt(ne)}</b> of <b>{fmt(delegation["units_total"])}</b> '
-            f'units. Every edge on this screen is ' + judged_tag(jump=True)
+            f'{count_word(delegation["units_total"], "unit", "units")}. '
+            f'Every edge on this screen is ' + judged_tag(jump=True)
             + ' — the assistant&#39;s judgement about shape, not a '
             'measured include or call site; this scan measures no '
             'includes, call sites, or uses. ' + " · ".join(pops) + "."
@@ -3117,26 +3154,30 @@ def _delegation_panel(run: dict, summary: bool,
             # "delegate TO IT", never "here" — readers first read "here" as
             # this row's own outbound count
             w.append(f'<div class="fam dlg-row"><code>{esc(own)}</code> '
-                     f'<span class="count">{count} unit{"s" if count != 1 else ""} '
-                     f'delegate{"" if count != 1 else "s"} to it</span> '
+                     f'<span class="count">{count} '
+                     f'{count_word(count, "unit delegates", "units delegate")} to it</span> '
                      + judged_tag(jump=True) + var + "".join(fold)
                      + "</div>")
         dangling = delegation["dangling"]
         if dangling:
             dangling_cap = len(dangling) if depth == "full" else _DANGLING_CAP
+            n_rest = len(dangling) - dangling_cap
             rest = (f' Showing the {dangling_cap} most-named; the other '
-                    f'{fmt(len(dangling) - dangling_cap)} targets ride the draft map '
+                    f'{fmt(n_rest)} {count_word(n_rest, "target rides", "targets ride")} '
+                    f'the draft map '
                     f'(map/draft_map.json).'
                     if len(dangling) > dangling_cap else "")
             w.append(
                 f'<div class="artnote dlg-dangling"><b>Named as a '
                 f'delegate, but not a unit this scan mapped — '
                 f'{fmt(delegation["n_dangling"])} '
-                f'edge{"s" if delegation["n_dangling"] != 1 else ""} onto '
+                f'{count_word(delegation["n_dangling"], "edge", "edges")} onto '
                 f'{fmt(len(dangling))} named '
-                f'target{"s" if len(dangling) != 1 else ""}.</b> These are '
-                + judged_tag(jump=True) + ' names that match no unit '
-                'anchor in '
+                f'{count_word(len(dangling), "target", "targets")}.</b> '
+                f'{count_word(len(dangling), "This is a", "These are")} '
+                + judged_tag(jump=True)
+                + count_word(len(dangling), ' name that matches', ' names that match')
+                + ' no unit anchor in '
                 'this scan — an external definition (a framework base, a '
                 'file the scan did not cover), or a spelling the join '
                 'cannot match; the page cannot tell which and does not '
@@ -3148,7 +3189,7 @@ def _delegation_panel(run: dict, summary: bool,
                 w.append(f'<div class="fam dlg-row dlg-unmapped">'
                          f'<code>{esc(target)}</code> '
                          f'<span class="count">named by {count} '
-                         f'unit{"s" if count != 1 else ""} · not mapped'
+                         f'{count_word(count, "unit", "units")} · not mapped'
                          f'</span></div>')
     return _panel(f'audits.scans.delegation.{run["name"]}',
                   _run_title("Delegation", run),
@@ -3193,7 +3234,7 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
         n_landed = sum(1 for c in run.get("merge_carry") or []
                        if c.get("status") == "landed")
         landed_seg = (f' · <span class="burn-landed">{n_landed} '
-                      f'consolidation{"s" if n_landed != 1 else ""} landed '
+                      f'{count_word(n_landed, "consolidation", "consolidations")} landed '
                       f'— no longer duplicated</span>' if n_landed else "")
         findings_parts = []
         if findings:
@@ -3229,10 +3270,12 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
                          if n_built else "")
             reg_seg = (f' · <span class="burn-regressed">{n_reg} merge '
                        f'regressed</span>' if n_reg else "")
-            findings_parts.append(f'<div class="burnline"><b>{len(findings)} findings'
+            findings_parts.append(f'<div class="burnline"><b>{len(findings)} '
+                      f'{count_word(len(findings), "finding", "findings")}'
                       f'</b>{landed_seg}{built_seg}{reg_seg}{res_seg} · '
                       f'{ruled} ruled or partially '
-                      f'ruled · {n_open} findings open{cross}</div>')
+                      f'ruled · {n_open} {count_word(n_open, "finding", "findings")} '
+                      f'open{cross}</div>')
             # residue never competes with real findings for cap space:
             # different population, different story, its own small cap
             real = [f for f in findings if f["status"] != "residue"]
@@ -3291,8 +3334,10 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
                     f'<div class="finding" data-finding="{esc(finding["id"])}">'
                     f'<div class="hd"><b>{esc(finding["id"])}</b>'
                     + _succession_chip(finding, succession)
-                    + f'<span>{finding["size"]} copies across {finding["spread"]} '
-                    f'area{"s" if finding["spread"] != 1 else ""}</span>'
+                    + f'<span>{finding["size"]} '
+                    f'{count_word(finding["size"], "copy", "copies")} across '
+                    f'{finding["spread"]} '
+                    f'{count_word(finding["spread"], "area", "areas")}</span>'
                     f'<span class="status {esc(finding["status"].replace(" ", "-"))}"'
                     f'{tattr}>'
                     f'{esc(label)}</span>'
@@ -3318,7 +3363,7 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
             if n_landed:
                 findings_parts.append(f'<div class="burnline">'
                           f'<span class="burn-landed">{n_landed} '
-                          f'consolidation{"s" if n_landed != 1 else ""} '
+                          f'{count_word(n_landed, "consolidation", "consolidations")} '
                           f'landed — no longer duplicated</span></div>')
             findings_parts.append('<p class="empty">no duplicate clusters at the '
                       'configured threshold.</p>')
@@ -3326,10 +3371,11 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
         if artifacts:
             n = len(artifacts)
             findings_parts.append(
-                f'<div class="artnote">{n} same-site scan artifact'
-                f'{"s" if n != 1 else ""} excluded — units that described '
-                f'one code site, not copies; they are not duplication '
-                f'findings. <details><summary>which ones</summary>'
+                f'<div class="artnote">{n} same-site scan '
+                f'{count_word(n, "artifact", "artifacts")} excluded — units that described '
+                f'one code site, not copies; '
+                f'{count_word(n, "it is not a duplication finding", "they are not duplication findings")}'
+                f'. <details><summary>which ones</summary>'
                 f'<ul class="members">'
                 + "".join(f'<li><code>{esc(a["id"])}</code> · '
                           f'{esc(a["site"])} · {esc(a["why"])}</li>'
@@ -3350,7 +3396,8 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
                 f'<div class="artnote">The families browser is not drawn '
                 f'for a superseded scan — <b>{esc(successor_of[run["name"]])}'
                 f'</b> rescanned this repository. This run&#39;s '
-                f'{len(fams)} families ride its draft map '
+                f'{len(fams)} {count_word(len(fams), "family rides", "families ride")} '
+                f'its draft map '
                 f'(map/draft_map.json); to draw them here, rebuild with '
                 f'<code>ambit cockpit --depth full</code>.</div>')
         elif fams:
@@ -3363,7 +3410,8 @@ def _scan_audit_panels(runs, depth: str = "auto") -> list:
             for family in sorted(fams,
                             key=lambda x: -len(x["members"]))[:_FAMILIES_CAP]:
                 families_parts.append(f'<div class="fam"><b>{esc(family["name"])}</b> '
-                          f'<span class="count">{len(family["members"])} units'
+                          f'<span class="count">{len(family["members"])} '
+                          f'{count_word(len(family["members"]), "unit", "units")}'
                           f'</span><details><summary>members</summary>'
                           f'<ul class="members">')
                 # uncapped, the family member folds can reach ~1.0 MB on a
@@ -3413,7 +3461,7 @@ def _disclosures_panel(run: dict) -> str:
         return ""
     total = run.get("disclosures_total") or len(disclosures)
     w = [f'<div class="artnote">An assistant generated {total} new '
-         f'unit{"s" if total != 1 else ""} for unmapped ambits in this '
+         f'{count_word(total, "unit", "units")} for unmapped ambits in this '
          f'run — each carries its stated reason, below, in the words the '
          f'assistant recorded. Nothing here is a finding about your code: '
          f'these are claims to review.</div>']
@@ -3768,18 +3816,18 @@ def _age_words(age_hours: float) -> str:
 
     @param age_hours: the age to describe; negative values are treated as
         zero (float)
-    @return: "N minute(s) old" under 1 hour, "N hour(s) old" under 48 hours,
-        else "N day(s) old" (str)
+    @return: "N minutes old" under 1 hour, "N hours old" under 48 hours,
+        else "N days old", each noun in the singular at a count of one (str)
     """
     age_hours = max(age_hours, 0.0)
     if age_hours < 1:
         minutes = max(1, round(age_hours * 60))
-        return f'{minutes} minute{"s" if minutes != 1 else ""} old'
+        return f'{minutes} {count_word(minutes, "minute", "minutes")} old'
     if age_hours < 48:
         hour_count = round(age_hours)
-        return f'{hour_count} hour{"s" if hour_count != 1 else ""} old'
+        return f'{hour_count} {count_word(hour_count, "hour", "hours")} old'
     days = round(age_hours / 24)
-    return f'{days} day{"s" if days != 1 else ""} old'
+    return f'{days} {count_word(days, "day", "days")} old'
 
 
 def _validated_stale_hours(sym_artifact: dict):
@@ -3933,13 +3981,13 @@ def _library_search_note(drawn: int, undrawn: int, depth: str) -> str:
     @return: two <p class="facts"> paragraphs of HTML (str)
     """
     if depth == "full" or undrawn <= 0:
-        scope = (f'the search box filters all {drawn} unit row'
-                f'{"s" if drawn != 1 else ""} drawn on this screen.')
+        scope = (f'the search box filters all {drawn} '
+                f'{count_word(drawn, "unit row", "unit rows")} drawn on this screen.')
     else:
         more = count_phrase([(undrawn, "more")])
-        scope = (f'the search box filters the {drawn} unit row'
-                f'{"s" if drawn != 1 else ""} drawn on this screen; '
-                f'{more} {"are" if undrawn != 1 else "is"} not drawn — '
+        scope = (f'the search box filters the {drawn} '
+                f'{count_word(drawn, "unit row", "unit rows")} drawn on this screen; '
+                f'{more} {count_word(undrawn, "is", "are")} not drawn — '
                 f'rebuild with <code>ambit cockpit --depth full</code> '
                 f'to draw every row.')
     cross = ('Cross-library function-name search is not in this static '
@@ -3970,7 +4018,7 @@ def _library_judged_strip(uid: str, dup_artifact, ratified, draft) -> str:
     if dup_id is not None:
         items.append(f'<div>{judged_tag()} duplicate cluster '
                     f'<code>{esc(str(dup_id))}</code> — {dup_peers} other '
-                    f'site{"s" if dup_peers != 1 else ""}.</div>')
+                    f'{count_word(dup_peers, "site", "sites")}.</div>')
     ruling, _ruling_units, ruled_by = _ruling_for_unit(uid, ratified)
     if ruling is not None:
         by = f' — ruled by {esc(str(ruled_by))}' if ruled_by else ""
@@ -4121,9 +4169,9 @@ def _library_unit_fold(file_row: dict, folded_tables: list, unknown_rows: list,
         n_unknown = len(unknown_rows)
         parts.append(
             f'<p class="facts"><span class="lib-pill">unknown SQL · '
-            f'{n_unknown} site{"s" if n_unknown != 1 else ""}</span> '
+            f'{n_unknown} {count_word(n_unknown, "site", "sites")}</span> '
             f'— this SQL is built by string concatenation; no table '
-            f'name is claimed for {"it" if n_unknown == 1 else "these"}, '
+            f'name is claimed for {count_word(n_unknown, "it", "these")}, '
             f'never a parsed guess.</p>')
 
     parts.append('<div class="lib-fold__cap"><b>Links</b></div>')
@@ -4257,7 +4305,7 @@ def _library_unit_row(file_row: dict, edges_artifact, table_rows: list,
     if unknown_rows:
         n_unknown = len(unknown_rows)
         chips.append(f'<span class="lib-pill">unknown SQL · {n_unknown} '
-                    f'site{"s" if n_unknown != 1 else ""}</span>')
+                    f'{count_word(n_unknown, "site", "sites")}</span>')
     access_gate = file_row.get("access_gate")
     # config-not-code law: the default a unit's access gate is
     # compared against is THIS RUN's own declared default, never a
@@ -4354,8 +4402,8 @@ def _library_family_panel(run: dict, family_name, files: list,
     # list comprehension with tuple unpacking + slicing — one group chip per group actually drawn,
     # capped at `group_cap`.
     group_chips = [f'<div class="lib-group"><code>{esc(gname)}</code> '
-         f'<span class="lib-pill">{len(gfiles)} unit'
-         f'{"s" if len(gfiles) != 1 else ""}</span></div>'
+         f'<span class="lib-pill">{len(gfiles)} '
+         f'{count_word(len(gfiles), "unit", "units")}</span></div>'
          for gname, gfiles in group_items[:group_cap]]
     if len(group_items) > group_cap:
         more = count_phrase([(len(group_items) - group_cap, "more group")])
@@ -4392,8 +4440,8 @@ def _library_family_panel(run: dict, family_name, files: list,
     n_drawn = len(drawn_files)
     if n_drawn > fold_cap:
         no_fold = count_phrase([(n_drawn - fold_cap, "more drawn unit")])
-        unit_rows.append(f'<p class="artnote">{no_fold} carr'
-                 f'{"ies" if n_drawn - fold_cap == 1 else "y"} no fold — '
+        unit_rows.append(f'<p class="artnote">{no_fold} '
+                 f'{count_word(n_drawn - fold_cap, "carries", "carry")} no fold — '
                  f'rebuild with <code>ambit cockpit --depth full</code> to '
                  f'fold every row.</p>')
 
@@ -4414,7 +4462,7 @@ def _library_family_panel(run: dict, family_name, files: list,
     # invented title-casing, matching the chips and the name-not-label
     # rule in the Code library header comment above (FAMILY NAMES).
     display_name = family_name if family_name is not None else "Unclassified"
-    base_label = f"{display_name} — {total} unit{'s' if total != 1 else ''}"
+    base_label = f"{display_name} — {total} {count_word(total, 'unit', 'units')}"
     fam_key = family_name if family_name is not None else "unclassified"
     # per-run Panels carry run/repo identity — two repos with a
     # same-named family would render two IDENTICAL title sets, legible
@@ -4446,15 +4494,15 @@ def _library_families_panel(run: dict, files: list) -> str:
     # list comprehension — one family chip per declared family, alphabetical, carrying its unit and
     # symbol totals.
     chips = [f'<div class="lib-famchip"><b>{esc(family)}</b> '
-            f'<span class="lib-pill">{by_family[family]} unit'
-            f'{"s" if by_family[family] != 1 else ""}</span> '
-            f'<span class="lib-pill">{by_family_symbols[family]} symbol'
-            f'{"s" if by_family_symbols[family] != 1 else ""}</span></div>'
+            f'<span class="lib-pill">{by_family[family]} '
+            f'{count_word(by_family[family], "unit", "units")}</span> '
+            f'<span class="lib-pill">{by_family_symbols[family]} '
+            f'{count_word(by_family_symbols[family], "symbol", "symbols")}</span></div>'
             for family in sorted(by_family)]
     if unclassified:
         chips.append(f'<div class="lib-famchip"><b>Unclassified</b> '
-                    f'<span class="lib-pill">{unclassified} unit'
-                    f'{"s" if unclassified != 1 else ""}</span></div>')
+                    f'<span class="lib-pill">{unclassified} '
+                    f'{count_word(unclassified, "unit", "units")}</span></div>')
     body = f'<div class="lib-famchips">{"".join(chips)}</div>'
     return _panel(f"audits.library.families.{run['name']}",
                  _run_title("Families", run), "ic-layers", body,
@@ -4482,13 +4530,18 @@ def _library_totals_panel(run: dict, sym_artifact: dict, edges_artifact,
     n_symbols = _num(totals.get("symbols"), 0)
     parts = [f'<p class="facts">' + _method("MEASURED") + f' by '
             f'<code>{esc(_instr_str(sym_artifact))}</code>: '
-            f'{n_files} files · {n_symbols} symbols']
+            f'{n_files} {count_word(n_files, "file", "files")} · '
+            f'{n_symbols} {count_word(n_symbols, "symbol", "symbols")}']
     if edges_artifact is not None:
         et = edges_artifact.get("totals") or {}
-        parts.append(f' · {_num(et.get("includes"), 0)} include edges · '
-                    f'{_num(et.get("references"), 0)} references · '
-                    f'{_num(et.get("calls"), 0)} call edges · '
-                    f'{_num(et.get("tables"), 0)} table touches (by '
+        n_includes = _num(et.get("includes"), 0)
+        n_references = _num(et.get("references"), 0)
+        n_calls = _num(et.get("calls"), 0)
+        n_tables = _num(et.get("tables"), 0)
+        parts.append(f' · {n_includes} {count_word(n_includes, "include edge", "include edges")} · '
+                    f'{n_references} {count_word(n_references, "reference", "references")} · '
+                    f'{n_calls} {count_word(n_calls, "call edge", "call edges")} · '
+                    f'{n_tables} {count_word(n_tables, "table touch", "table touches")} (by '
                     f'<code>{esc(_instr_str(edges_artifact))}</code>)')
     parts.append('.</p>')
 
@@ -4557,7 +4610,7 @@ def _library_totals_panel(run: dict, sym_artifact: dict, edges_artifact,
                 excluded_count = _num(bound.get("excluded_count"), 0)
                 rows.append(
                     f'<li><code>{esc(bound.get("bound", ""))}</code> excluded '
-                    f'{excluded_count} file{"s" if excluded_count != 1 else ""} — '
+                    f'{excluded_count} {count_word(excluded_count, "file", "files")} — '
                     f'{esc(bound.get("description", ""))}: {shown}{cut}</li>')
             cov.append("<ul>" + "".join(rows) + "</ul>")
     cov.append("</details>")
@@ -4614,10 +4667,10 @@ def _library_tables_panel(run: dict, edges_artifact, depth: str) -> str:
         ddl = (f', {len(info["ddl_owners"])} ddl'
               if info.get("ddl_owners") else "")
         chips.append(f'<span class="lib-pill">{esc(name)} — '
-                    f'{esc(info["readers"])} reader'
-                    f'{"s" if info["readers"] != 1 else ""}, '
-                    f'{esc(info["writers"])} writer'
-                    f'{"s" if info["writers"] != 1 else ""}{ddl}</span>')
+                    f'{esc(info["readers"])} '
+                    f'{count_word(info["readers"], "reader", "readers")}, '
+                    f'{esc(info["writers"])} '
+                    f'{count_word(info["writers"], "writer", "writers")}{ddl}</span>')
     note = ""
     if total > cap:
         more = count_phrase([(total - cap, "more table")])
@@ -4697,10 +4750,12 @@ def _library_other_panel(other_runs: list, successor_of: dict) -> str:
         succ = successor_of.get(run["name"])
         note = (f' — superseded by <b>{esc(succ)}</b>, which rescanned '
                f'this repository' if succ else "")
+        n_files = totals.get("files", 0)
+        n_symbols = totals.get("symbols", 0)
         lines.append(
             f'<div class="lib-other-line"><code>{esc(run["name"])}</code>'
-            f'{note}: {esc(totals.get("files", 0))} files · '
-            f'{esc(totals.get("symbols", 0))} symbols · stamp '
+            f'{note}: {esc(n_files)} {count_word(n_files, "file", "files")} · '
+            f'{esc(n_symbols)} {count_word(n_symbols, "symbol", "symbols")} · stamp '
             f'<code>{esc(sym.get("generated_at", ""))}</code></div>')
     return _panel("audits.library.other", "Other scans on this disk",
                  "ic-map", "".join(lines), count=len(other_runs))
@@ -4840,9 +4895,9 @@ def _audits_library(runs: list, depth: str = "auto") -> str:
     instr_txt = f' by {", ".join(instr_names)}' if instr_names else ""
     run_names = ", ".join(scan_run["name"] for scan_run in board_runs)
     sub = (f'the deterministic, zero-LLM code census{instr_txt} — '
-          f'{len(board_runs)} run{"s" if len(board_runs) != 1 else ""} '
-          f'drawn ({run_names}), {total_files} file'
-          f'{"s" if total_files != 1 else ""} read; no agent spent a '
+          f'{len(board_runs)} {count_word(len(board_runs), "run", "runs")} '
+          f'drawn ({run_names}), {total_files} '
+          f'{count_word(total_files, "file", "files")} read; no agent spent a '
           f'token to produce any of it.')
     return (_hero("audits-library", "Code library", esc(sub),
                   crumb=_CRUMB_ROOT[0] + " ▸ Audits ▸ Code library",
@@ -5238,7 +5293,7 @@ def _default_home_sub(n_drawn: int) -> str:
     @param n_drawn: how many group Panels actually drew (int)
     @return: the sub-line sentence (str)
     """
-    return f"{n_drawn} group{'s' if n_drawn != 1 else ''} in this portal."
+    return f"{n_drawn} {count_word(n_drawn, 'group', 'groups')} in this portal."
 
 
 def _omitted_groups_note(n_omitted: int) -> str:
@@ -5251,9 +5306,9 @@ def _omitted_groups_note(n_omitted: int) -> str:
     """
     if not n_omitted:
         return ""
-    return (f'{n_omitted} group{"s" if n_omitted != 1 else ""} '
-            f'{"holds" if n_omitted == 1 else "hold"} no tile to draw here '
-            f'and {"is" if n_omitted == 1 else "are"} not drawn.')
+    return (f'{n_omitted} {count_word(n_omitted, "group holds", "groups hold")} '
+            f'no tile to draw here '
+            f'and {count_word(n_omitted, "is", "are")} not drawn.')
 
 
 def _portal_feed_panel(panel_cfg: dict, feeds) -> str:
@@ -5395,8 +5450,10 @@ def _portal_feed_panel(panel_cfg: dict, feeds) -> str:
                          f'</tr></thead><tbody>{"".join(trs)}</tbody>'
                          f'</table>')
             if n_rows > limit:
-                parts.append(f'<div class="artnote">{n_rows - limit} more '
-                             f'rows in the feed, not drawn here (the '
+                n_more = n_rows - limit
+                parts.append(f'<div class="artnote">{n_more} more '
+                             f'{count_word(n_more, "row", "rows")} in the feed, '
+                             f'not drawn here (the '
                              f'limit cap).</div>')
         else:
             parts.append(f'<div class="artnote artnote--warn">the feed '
@@ -5409,7 +5466,7 @@ def _portal_feed_panel(panel_cfg: dict, feeds) -> str:
     else:
         n = fr["age_minutes"]
         fresh = (f'generated {esc(fr["generated_at"])} — {n} '
-                 f'minute{"s" if n != 1 else ""} ago · verdict: {state}')
+                 f'{count_word(n, "minute", "minutes")} ago · verdict: {state}')
         if state == "stale":
             fresh += f' — {esc(fr["reason"] or "")}'
     parts.append(f'<div class="artnote">{fresh}</div>')

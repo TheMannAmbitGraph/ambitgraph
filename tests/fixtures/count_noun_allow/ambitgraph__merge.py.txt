@@ -1,0 +1,8 @@
+# Exceptions of the counted-noun guard (tests/test_count_nouns.py) for ambitgraph/merge.py.
+# path | the source text matched | CLASS | evidence
+ambitgraph/merge.py | {len(matches)} module-level assignments | FLOOR2 | `if len(matches) == 1:` this refusal is raised in the else block of this test, below `if not matches: return None`, so it names two or more
+ambitgraph/merge.py | {len(resolved)} of this anchor's hooks | PARTITIVE | "N of this anchor's hooks": the hooks are the whole set the sentence names, and a lone hook returns before this message
+ambitgraph/merge.py | {depth} free-name levels | FLOOR2 | `depth > 4` is the condition of this refusal, so the depth named is five or more
+ambitgraph/merge.py | {len(matches)} module-level defs | FLOOR2 | `len(matches) > 1` is the condition of this refusal, so the count named is two or more
+ambitgraph/merge.py | {len(matches)} module-level classes | FLOOR2 | `len(matches) > 1` is the condition of this refusal, so the count named is two or more
+ambitgraph/merge.py | {len(matches)} records | FLOOR2 | `len(matches) > 1` is the condition of this refusal, so the count of matching records is two or more

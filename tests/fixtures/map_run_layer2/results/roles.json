@@ -1,0 +1,58 @@
+{
+ "roles": {
+  "app/helpers.py::shout": {
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family": "module-export-consume"
+  },
+  "app/main.py::run_report": {
+   "role": "filler",
+   "parent": "app/helpers.py::shout",
+   "confidence": "high",
+   "family": "module-export-consume"
+  },
+  "js/app.js::bootWidget": {
+   "role": "filler",
+   "parent": "js/util.js::fmtLabel, fmtCount (module.exports)",
+   "confidence": "high",
+   "family": "module-export-consume"
+  },
+  "js/util.js::fmtLabel, fmtCount (module.exports)": {
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family": "module-export-consume"
+  },
+  "web/shared.jsp::renderHeader": {
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family": "jsp-include-emit"
+  },
+  "web/page.jsp::<%@ include file=\"shared.jsp\" %> ... <%= renderHeader(\"Widgets\") %>": {
+   "role": "filler",
+   "parent": "web/shared.jsp::renderHeader",
+   "confidence": "high",
+   "family": "jsp-include-emit"
+  },
+  "sql/001_init.sql::CREATE TABLE widgets": {
+   "role": "structure_owner",
+   "parent": "",
+   "confidence": "high",
+   "family": "named-table-reference"
+  },
+  "web/report.jsp::sql = \"SELECT * FROM \" + table": {
+   "role": "filler",
+   "parent": "",
+   "confidence": "medium",
+   "family": "named-table-reference"
+  },
+  "app/__init__.py::module docstring": {
+   "role": "unclear",
+   "parent": "",
+   "confidence": "low",
+   "family": "singletons"
+  }
+ }
+}

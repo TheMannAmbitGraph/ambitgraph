@@ -39,7 +39,7 @@ never touches your code without your say-so."
 **1. Overview (45s).** Land here. Three blocks, name all three.
 
 The run card is the map of the repo's reusable building blocks. On this run:
-6 units, 1 `structural families`, `in duplicate clusters` 66.7% — labelled
+6 units, 1 `structural family`, `in duplicate clusters` 66.7% — labelled
 MODELED, because it is a formula (duplicate sites ÷ fingerprinted units), not
 a reading — 2 duplicate clusters, 6 `units need your ruling`, and a
 `gate — what it can answer` chip reading CONTESTED. "The duplication % is

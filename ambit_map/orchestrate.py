@@ -92,10 +92,10 @@ PATIENCE_BUDGET_SECONDS = 3600
 ENVELOPE_SECONDS = 60
 MEASURED_SECONDS_PER_FILE = 0.120
 ENVELOPE_FILES = int(ENVELOPE_SECONDS / MEASURED_SECONDS_PER_FILE)
-# The last time the rate guard in tests/test_map_serve.py ran against a real
-# corpus and passed: the day, and the commit and machine of that run. Nothing
-# routine runs that guard, so a routine test reads this day instead and fails
-# once it is more than thirty days old.
+# The last time the rate guard (a timed scan of a real open-source tree, held
+# against MEASURED_SECONDS_PER_FILE) ran and passed: the day, and the commit
+# and machine of that run. Nothing routine runs that guard, so a release check
+# reads this day instead and fails once it is more than thirty days old.
 #
 # THE COMMIT NAMED HERE IS THE TREE THE PASSING RUN MEASURED: the guard ran
 # against the commit RATE_REMEASURED_AT names. The record names that sha
@@ -104,8 +104,8 @@ ENVELOPE_FILES = int(ENVELOPE_SECONDS / MEASURED_SECONDS_PER_FILE)
 #
 # The machine is a development laptop, not the CI VM, because that is where a
 # user runs this map; the CI VM runs no timing guards at all.
-RATE_REMEASURED_ON = "2026-11-04"
-RATE_REMEASURED_AT = {"commit": "6fa7fffb8b3a2924796c727fbc721e354cf65466",
+RATE_REMEASURED_ON = "2026-12-03"
+RATE_REMEASURED_AT = {"commit": "aa784d535f7de50e7af84c6b1837ba3b95c35e26",
                       "machine": "Windows, CPython 3.13.3"}
 
 # sourced from ambit_map/langmirror.py, the product-side mirror of
@@ -180,6 +180,18 @@ def _is_site_dir(path) -> bool:
     return resolved.name.lower() in ("site-packages", "dist-packages")
 
 
+# The encoding and error handler of a child's stdin, stdout and stderr, as
+# PYTHONIOENCODING spells them. UTF-8 is what every caller decodes the
+# child's pipes with; with backslashreplace, no string the child prints can
+# raise. A child may set its own error handler over it: the page builder
+# keeps this one and writes a lone surrogate (a POSIX file name with
+# undecodable bytes) as visible escape text, while the engine's command line
+# (the scan, harvest, identity and server children) sets replace and writes
+# it as '?'. Only the three standard streams change: files the child opens
+# keep their own explicit encodings.
+CHILD_STREAM_ENCODING = "utf-8:backslashreplace"
+
+
 def python_child(module, tail, executable=None):
     """Build the (argv, env) pair a `python -m <module> <tail...>` child is
     spawned with. Guarantees: the child runs with "-P" (the safe-path flag
@@ -205,9 +217,16 @@ def python_child(module, tail, executable=None):
     first made absolute against this process's current folder. Python reads
     such an entry against the folder the interpreter starts in, and the scan
     child starts in the scanned repository, so passed on unchanged it would
-    put that repository ahead of the standard library."""
+    put that repository ahead of the standard library.
+
+    The child's standard streams are set to CHILD_STREAM_ENCODING, over
+    whatever the caller's environment names, because every caller reads the
+    child's output as UTF-8. Left to the console code page, a child that
+    prints a path holding letters the code page lacks dies of
+    UnicodeEncodeError after doing its work."""
     argv = [str(executable or sys.executable), "-P", "-m", module, *tail]
     env = os.environ.copy()
+    env["PYTHONIOENCODING"] = CHILD_STREAM_ENCODING
     existing = _absolute_pythonpath(env.get("PYTHONPATH"))
     if existing:
         env["PYTHONPATH"] = existing
@@ -648,8 +667,10 @@ def run_scan(plan, port_unused=None, timeout=None, run_dir=None) -> ScanResult:
         # run_scan(self.plan) unchanged), so this fires on the boot scan --
         # and on every --once invocation, which only ever calls run_scan
         # once -- and stays silent on every later rescan of the same session.
-        print(reg.ENVELOPE_WARNING.format(n=pre_files, env=ENVELOPE_FILES,
-                                           est=estimated_seconds(pre_files)))
+        # inflect_counts resolves the template's file(s) marker against the
+        # count, as greeting() does for the greeting.
+        print(reg.inflect_counts(reg.ENVELOPE_WARNING.format(
+            n=pre_files, env=ENVELOPE_FILES, est=estimated_seconds(pre_files))))
         plan.envelope_warned = True
     resuming = run_dir is not None
     run_dir = Path(run_dir) if resuming else new_run_dir(plan.out_dir)
@@ -705,10 +726,12 @@ def run_scan(plan, port_unused=None, timeout=None, run_dir=None) -> ScanResult:
         # timed for about {env} of them") only above the envelope -- a
         # 9-file repo that outran a deliberately tiny --config budget is
         # not slow BECAUSE it is large. At or below the envelope the
-        # sentence names just the file count it actually knows.
-        stop_clause = (reg.SCAN_TIMED_OUT_SIZE_CLAUSE.format(n=pre_files, env=ENVELOPE_FILES)
-                       if pre_files > ENVELOPE_FILES
-                       else reg.SCAN_TIMED_OUT_PLAIN_CLAUSE.format(n=pre_files))
+        # sentence names just the file count it actually knows. Its file(s)
+        # marker is resolved against that count by inflect_counts.
+        stop_clause = reg.inflect_counts(
+            reg.SCAN_TIMED_OUT_SIZE_CLAUSE.format(n=pre_files, env=ENVELOPE_FILES)
+            if pre_files > ENVELOPE_FILES
+            else reg.SCAN_TIMED_OUT_PLAIN_CLAUSE.format(n=pre_files))
         raise ScanFailed(reg.SCAN_TIMED_OUT.format(t=_budget_text(budget),
                                                     clause=stop_clause,
                                                     tail=stop_tail),
@@ -746,7 +769,9 @@ def _rank_extensions(paths):
     a second one) and names both the residual FILE count -- total minus the
     sum of the top CENSUS_TOP shown -- and the category count cut, so the
     four named counts plus the residual always sum to the total, with no
-    subtraction left to the reader."""
+    subtraction left to the reader. Its file(s) and extension(s) markers are
+    resolved against their own counts by inflect_counts, so the census
+    reads "+1 file in 1 more extension" wherever it is shown."""
     counts = {}
     for p in paths:
         ext = Path(p).suffix.lower()
@@ -759,7 +784,7 @@ def _rank_extensions(paths):
     cut = len(ranked) - len(top)
     if cut > 0:
         residual_files = len(paths) - sum(n for _ext, n in top)
-        text += reg.CENSUS_MORE.format(f=residual_files, k=cut)
+        text += reg.inflect_counts(reg.CENSUS_MORE.format(f=residual_files, k=cut))
     return (len(paths), text)
 
 

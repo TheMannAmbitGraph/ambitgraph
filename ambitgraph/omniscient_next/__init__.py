@@ -1092,6 +1092,9 @@ def build_data(run_path: str, *, as_export: bool = False) -> dict:
     # inside the try, the root would be unbound on exactly that path and the
     # payload builder would raise instead of building a page without a location.
     repo_root = ""
+    # the scan config's extra scripts-folder names; anything but a list of
+    # strings in the record leaves the built-in names to decide alone
+    script_dirs = ()
     try:
         scan = json.load(io.open(os.path.join(run_path, "scan.json"),
                                  encoding="utf-8-sig"))
@@ -1099,6 +1102,11 @@ def build_data(run_path: str, *, as_export: bool = False) -> dict:
         # page needs the path itself, not the folder's name alone
         repo_root = str(scan.get("repo", "")).rstrip("/\\")
         repo = os.path.basename(repo_root) or repo
+        configured = scan.get("config")
+        configured = (configured.get("script_dirs")
+                      if isinstance(configured, dict) else None)
+        if isinstance(configured, list) and all(isinstance(d, str) for d in configured):
+            script_dirs = tuple(configured)
     except Exception:
         pass
 
@@ -1133,7 +1141,7 @@ def build_data(run_path: str, *, as_export: bool = False) -> dict:
                 "ln": f.get("lines", 0), "syms": names,
                 "lang": f.get("lang") or "",
                 # the one taxonomy: decided here, read by the screen
-                "fam": families.family_of(uid, routes_by_uid)}
+                "fam": families.family_of(uid, routes_by_uid, script_dirs)}
         # what each structure lane read for this file, in one of three states
         _attach_structure(node, syms, shapes_lane, objects_lane)
         nodes.append(node)
